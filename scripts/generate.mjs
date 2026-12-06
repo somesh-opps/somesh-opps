@@ -523,18 +523,18 @@ async function fetchGitHubData() {
   }
 }
 
-function renderEqualizerBar({ x, width, baseY, height, rx, fill, idx, animated, minBounceHeight = 4 }) {
+function renderEqualizerBar({ x, width, baseY, height, rx, fill, idx, animated, minBounceHeight = 3 }) {
   const y = baseY - height;
   if (!animated) {
     return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}" fill="${fill}" />`;
   }
-  const lowH = Math.max(minBounceHeight, Math.round(height * 0.7));
-  const lowY = baseY - lowH;
-  const dur = (0.9 + ((idx * 37) % 10) / 11).toFixed(2);
-  const begin = idx === 0 ? '0s' : `${(-(idx * 0.13)).toFixed(2)}s`;
+  const lowH = Number(Math.max(minBounceHeight, height * 0.65).toFixed(1));
+  const lowY = Number((baseY - lowH).toFixed(1));
+  const dur = (1.0 + ((idx * 37) % 9) / 10).toFixed(1);
+  const begin = `-${(idx * 0.17).toFixed(2)}s`;
   return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}" fill="${fill}">
-      <animate attributeName="height" values="${height};${lowH};${height}" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.4 0 0.2 1;0.4 0 0.2 1" dur="${dur}s" begin="${begin}" repeatCount="indefinite" />
-      <animate attributeName="y" values="${y};${lowY};${y}" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.4 0 0.2 1;0.4 0 0.2 1" dur="${dur}s" begin="${begin}" repeatCount="indefinite" />
+      <animate attributeName="height" values="${height};${lowH};${height}" dur="${dur}s" begin="${begin}" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" />
+      <animate attributeName="y" values="${y};${lowY};${y}" dur="${dur}s" begin="${begin}" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" />
     </rect>`;
 }
 
