@@ -523,6 +523,21 @@ async function fetchGitHubData() {
   }
 }
 
+function renderEqualizerBar({ x, width, baseY, height, rx, fill, idx, animated, minBounceHeight = 4 }) {
+  const y = baseY - height;
+  if (!animated) {
+    return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}" fill="${fill}" />`;
+  }
+  const lowH = Math.max(minBounceHeight, Math.round(height * 0.7));
+  const lowY = baseY - lowH;
+  const dur = (0.9 + ((idx * 37) % 10) / 11).toFixed(2);
+  const begin = idx === 0 ? '0s' : `${(-(idx * 0.13)).toFixed(2)}s`;
+  return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}" fill="${fill}">
+      <animate attributeName="height" values="${height};${lowH};${height}" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.4 0 0.2 1;0.4 0 0.2 1" dur="${dur}s" begin="${begin}" repeatCount="indefinite" />
+      <animate attributeName="y" values="${y};${lowY};${y}" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.4 0 0.2 1;0.4 0 0.2 1" dur="${dur}s" begin="${begin}" repeatCount="indefinite" />
+    </rect>`;
+}
+
 function renderCreamCardChrome({ id, width = 860, height, title }) {
   return `
   <defs>
@@ -641,14 +656,23 @@ function renderMixtapeSvg(data) {
       const bx = (eqStartX + idx * (barW + barGap)).toFixed(2);
       const ratio = val / maxWeek;
       const bh = val === 0 ? 4 : Math.max(7, Math.round(ratio * eqMaxH));
-      const by = eqBaseY - bh;
       let fill = '#1a2330';
       if (val > 0) {
         if (ratio >= 0.72) fill = COLORS.lightBlue;
         else if (ratio >= 0.35) fill = COLORS.blue;
         else fill = COLORS.darkBlue;
       }
-      return `<rect x="${bx}" y="${by}" width="${barW}" height="${bh}" rx="2" fill="${fill}" />`;
+      return renderEqualizerBar({
+        x: bx,
+        width: barW,
+        baseY: eqBaseY,
+        height: bh,
+        rx: 2,
+        fill,
+        idx,
+        animated: val > 0,
+        minBounceHeight: 4,
+      });
     })
     .join('');
 
@@ -905,14 +929,23 @@ function renderEqualizerSvg(data) {
       const bx = startX + idx * (barW + barGap);
       const ratio = val / maxWeek;
       const bh = val === 0 ? 5 : Math.max(10, Math.round(ratio * maxH));
-      const by = baseY - bh;
       let fill = COLORS.beige;
       if (val > 0) {
         if (ratio >= 0.72) fill = COLORS.darkBlue;
         else if (ratio >= 0.36) fill = COLORS.blue;
         else fill = COLORS.lightBlue;
       }
-      return `<rect x="${bx}" y="${by}" width="${barW}" height="${bh}" rx="2.5" fill="${fill}" />`;
+      return renderEqualizerBar({
+        x: bx,
+        width: barW,
+        baseY,
+        height: bh,
+        rx: 2.5,
+        fill,
+        idx,
+        animated: val > 0,
+        minBounceHeight: 6,
+      });
     })
     .join('');
 
