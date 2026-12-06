@@ -1,20 +1,24 @@
 {
   "groups": [
     {
-      "name": "LANGUAGES",
-      "items": [
-        { "name": "Dart", "level": "auto" },
-        { "name": "TypeScript", "level": "auto" },
-        { "name": "Python", "level": "auto" },
-        { "name": "C++", "level": "auto" }
-      ]
-    },
-    {
       "name": "FRAMEWORKS",
       "items": [
         { "name": "Flutter", "level": 5 },
         { "name": "React", "level": 4 },
-        { "name": "FastAPI", "level": 4 }
+        { "name": "FastAPI", "level": 4 },
+        { "name": "Node.js", "level": 4 },
+        { "name": "Flask", "level": 3 },
+        { "name": "TensorFlow", "level": 3 },
+        { "name": "PyTorch", "level": 3 },
+        { "name": "OpenCV", "level": 3 },
+        { "name": "Keras", "level": 3 },
+        { "name": "Pandas", "level": 3 },
+        { "name": "NumPy", "level": 3 },
+        { "name": "Matplotlib", "level": 3 },
+        { "name": "Seaborn", "level": 3 },
+        { "name": "Scikit-learn", "level": 3 },
+        { "name": "LightGBM", "level": 3 },
+        { "name": "LangChain", "level": 3 }
       ]
     },
     {
@@ -22,14 +26,28 @@
       "items": [
         { "name": "MongoDB", "level": 4 },
         { "name": "Firebase", "level": 3 },
+        { "name": "MySQL", "level": 3 },
+        { "name": "Google Cloud", "level": 3 },
+        { "name": "Hugging Face", "level": 3 },
         { "name": "Docker", "level": 3 }
       ]
     },
     {
       "name": "IOT AND EMBEDDED",
       "items": [
+        { "name": "Raspberry Pi", "level": 4 },
         { "name": "ESP32", "level": 4 },
         { "name": "Arduino", "level": 4 }
+      ]
+    },
+    {
+      "name": "LANGUAGES",
+      "items": [
+        { "name": "Dart", "level": "auto" },
+        { "name": "TypeScript", "level": "auto" },
+        { "name": "Python", "level": "auto" },
+        { "name": "C++", "level": "auto" },
+        { "name": "C", "level": "auto" }
       ]
     }
   ],
@@ -44,6 +62,8 @@
     "MongoDB": "#47a248",
     "Firebase": "#ffa000",
     "Docker": "#2496ed",
+    "Google Cloud": "#4285f4",
+    "Hugging Face": "#ff7a00",
     "ESP32": "#e7352c",
     "Arduino": "#00979d"
   }
