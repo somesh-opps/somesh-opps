@@ -87,6 +87,7 @@ const PIXEL_FONT_5X7 = {
   '.': ['00000', '00000', '00000', '00000', '00000', '01100', '01100'],
   '/': ['00001', '00010', '00010', '00100', '01000', '01000', '10000'],
   ':': ['00000', '01100', '01100', '00000', '01100', '01100', '00000'],
+  ',': ['00000', '00000', '00000', '00000', '00110', '00100', '01000'],
 };
 
 function measurePixelTextCols(text) {
@@ -775,29 +776,68 @@ async function loadPixelAvatarDataUri() {
 }
 
 function computeStreaks(days) {
-  let longest = 0;
-  let running = 0;
+  // Deduplicate by date and sort chronologically
+  const byDate = new Map();
   for (const d of days) {
+    if (!d?.date) continue;
+    const prev = byDate.get(d.date) || 0;
+    byDate.set(d.date, Math.max(prev, d.contributionCount || 0));
+  }
+  const sorted = Array.from(byDate.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([date, contributionCount]) => ({ date, contributionCount }));
+
+  let longest = 0;
+  let longestStart = null;
+  let longestEnd = null;
+  let running = 0;
+  let runStart = null;
+  let prevMs = null;
+
+  for (const d of sorted) {
+    const curMs = Date.parse(`${d.date}T00:00:00Z`);
+    const consecutive = prevMs !== null && Math.round((curMs - prevMs) / 86400000) === 1;
     if (d.contributionCount > 0) {
-      running += 1;
-      if (running > longest) longest = running;
+      if (running === 0 || !consecutive) {
+        running = 1;
+        runStart = d.date;
+      } else {
+        running += 1;
+      }
+      if (running > longest) {
+        longest = running;
+        longestStart = runStart;
+        longestEnd = d.date;
+      }
     } else {
       running = 0;
+      runStart = null;
     }
+    prevMs = curMs;
   }
 
   let current = 0;
-  if (days.length > 0) {
-    let idx = days.length - 1;
-    if (days[idx].contributionCount === 0 && idx > 0 && days[idx - 1].contributionCount > 0) {
+  if (sorted.length > 0) {
+    let idx = sorted.length - 1;
+    if (sorted[idx].contributionCount === 0 && idx > 0 && sorted[idx - 1].contributionCount > 0) {
       idx -= 1;
     }
-    while (idx >= 0 && days[idx].contributionCount > 0) {
+    let nextMs = null;
+    while (idx >= 0 && sorted[idx].contributionCount > 0) {
+      const curMs = Date.parse(`${sorted[idx].date}T00:00:00Z`);
+      if (nextMs !== null && Math.round((nextMs - curMs) / 86400000) !== 1) break;
       current += 1;
+      nextMs = curMs;
       idx -= 1;
     }
   }
-  return { currentStreak: current, longestStreak: longest };
+
+  return {
+    currentStreak: current,
+    longestStreak: longest,
+    longestStart: longestStart || 'N/A',
+    longestEnd: longestEnd || 'N/A',
+  };
 }
 
 function mapOpenMeteoWeather(weatherCode, isDay) {
@@ -868,21 +908,61 @@ async function fetchLatestCommits() {
   }
 }
 
-function logActivitySummary(data) {
-  const days = (data.calendarWeeks || [])
-    .slice(-52)
-    .flatMap((w) => w.contributionDays || []);
-  const activeDays = days.filter((d) => (d.contributionCount || 0) > 0);
-  const recent5 = [...activeDays]
-    .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-    .slice(0, 5)
-    .map((d) => `${d.date}: ${d.contributionCount}`)
-    .join(', ');
+const STATS_SCOPE = 'all-time'; // or 'last-12-months'
 
+function buildScopeWindows(createdAtIso, scope) {
+  const now = new Date();
+  if (scope === 'last-12-months') {
+    const from = new Date(now.getTime() - 365 * 86400000);
+    return [{ year: String(now.getUTCFullYear()), from: from.toISOString(), to: now.toISOString() }];
+  }
+
+  const created = new Date(createdAtIso);
+  const startYear = created.getUTCFullYear();
+  const endYear = now.getUTCFullYear();
+  const windows = [];
+
+  for (let y = startYear; y <= endYear; y++) {
+    const from = y === startYear ? created.toISOString() : `${y}-01-01T00:00:00Z`;
+    const to = y === endYear ? now.toISOString() : `${y}-12-31T23:59:59Z`;
+    windows.push({ year: String(y), from, to });
+  }
+  return windows;
+}
+
+function printVerificationTable(data) {
+  const perYearStr = (data.commitsPerYear || []).map((p) => `${p.year}=${p.commits}`).join(', ');
+  const repoStarsStr = (data.repoStarBreakdown || []).map((r) => `${r.name}=${r.stars}`).join(', ');
+  console.log(`STATS scope: ${STATS_SCOPE}`);
   console.log(
-    `[stats] totalContributions=${data.totalContributions} | activeDays=${activeDays.length} | currentStreak=${data.currentStreak} | longestStreak=${data.longestStreak}`
+    `commits (totalCommitContributions): ${data.totalCommits}   [per year: ${perYearStr || 'n/a'}]`
   );
-  console.log(`[stats] 5 most recent active dates: ${recent5 || 'none'}`);
+  console.log(
+    `pull requests (contributions): ${data.totalPRs}   | search cross-check: ${data.prSearchCount ?? data.totalPRs}`
+  );
+  console.log(`stars: ${data.totalStars}   [${repoStarsStr || 'none'}]`);
+  console.log(
+    `best streak: ${data.longestStreak} days (from ${data.longestStart || 'N/A'} to ${data.longestEnd || 'N/A'})`
+  );
+  console.log(`current streak: ${data.currentStreak} days`);
+  console.log(`total contributions this year: ${data.totalContributions}`);
+}
+
+async function graphqlRequest(query, variables) {
+  const res = await fetch('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${TOKEN}`,
+      'Content-Type': 'application/json',
+      'User-Agent': 'somesh-opps-pixel-room',
+    },
+    body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!res.ok) throw new Error(`GitHub GraphQL HTTP ${res.status}`);
+  const json = await res.json();
+  if (json.errors?.length) throw new Error(json.errors.map((e) => e.message).join('; '));
+  return json.data;
 }
 
 async function fetchGitHubData() {
@@ -893,17 +973,27 @@ async function fetchGitHubData() {
       fetchWeatherScene(),
       fetchLatestCommits(),
     ]);
+    const sampleDays = SAMPLE_DATA.calendarWeeks.flatMap((w) => w.contributionDays || []);
+    const streaks = computeStreaks(sampleDays);
     const sampleResult = {
       ...SAMPLE_DATA,
+      currentStreak: streaks.currentStreak,
+      longestStreak: streaks.longestStreak,
+      longestStart: streaks.longestStart,
+      longestEnd: streaks.longestEnd,
+      commitsPerYear: [{ year: '2026', commits: SAMPLE_DATA.totalCommits }],
+      prSearchCount: SAMPLE_DATA.totalPRs,
+      repoStarBreakdown: SAMPLE_DATA.repos.map((r) => ({ name: r.name, stars: r.stars })),
       avatarDataUri,
       weatherScene,
       commits,
     };
-    logActivitySummary(sampleResult);
+    printVerificationTable(sampleResult);
     return sampleResult;
   }
 
   if (!TOKEN) {
+    console.error('STATS: real data fetch FAILED: GITHUB_TOKEN and GH_PAT are not set');
     console.error('ACTIVITY: real data fetch FAILED: GITHUB_TOKEN and GH_PAT are not set');
     process.exit(1);
   }
@@ -914,9 +1004,10 @@ async function fetchGitHubData() {
     fetchLatestCommits(),
   ]);
 
-  const query = `
-    query ($login: String!) {
+  const baseQuery = `
+    query ($login: String!, $prQuery: String!, $cursor: String) {
       user(login: $login) {
+        createdAt
         name
         bio
         location
@@ -926,18 +1017,23 @@ async function fetchGitHubData() {
         }
         repositories(
           first: 100
+          after: $cursor
           ownerAffiliations: OWNER
           isFork: false
-          privacy: PUBLIC
           orderBy: { field: STARGAZERS, direction: DESC }
         ) {
           totalCount
+          pageInfo {
+            hasNextPage
+            endCursor
+          }
           nodes {
             name
             description
             stargazerCount
             pushedAt
             url
+            isArchived
             primaryLanguage {
               name
               color
@@ -954,11 +1050,71 @@ async function fetchGitHubData() {
           }
         }
         contributionsCollection {
-          totalCommitContributions
-          restrictedContributionsCount
-          totalPullRequestContributions
           contributionCalendar {
             totalContributions
+            weeks {
+              contributionDays {
+                contributionCount
+                date
+                weekday
+              }
+            }
+          }
+        }
+      }
+      search(query: $prQuery, type: ISSUE, first: 1) {
+        issueCount
+      }
+    }
+  `;
+
+  const repoPageQuery = `
+    query ($login: String!, $cursor: String!) {
+      user(login: $login) {
+        repositories(
+          first: 100
+          after: $cursor
+          ownerAffiliations: OWNER
+          isFork: false
+          orderBy: { field: STARGAZERS, direction: DESC }
+        ) {
+          pageInfo {
+            hasNextPage
+            endCursor
+          }
+          nodes {
+            name
+            description
+            stargazerCount
+            pushedAt
+            url
+            isArchived
+            primaryLanguage {
+              name
+              color
+            }
+            languages(first: 10, orderBy: { field: SIZE, direction: DESC }) {
+              edges {
+                size
+                node {
+                  name
+                  color
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  `;
+
+  const windowQuery = `
+    query ($login: String!, $from: DateTime!, $to: DateTime!) {
+      user(login: $login) {
+        contributionsCollection(from: $from, to: $to) {
+          totalCommitContributions
+          totalPullRequestContributions
+          contributionCalendar {
             weeks {
               contributionDays {
                 contributionCount
@@ -973,26 +1129,57 @@ async function fetchGitHubData() {
   `;
 
   try {
-    const res = await fetch('https://api.github.com/graphql', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${TOKEN}`,
-        'Content-Type': 'application/json',
-        'User-Agent': 'somesh-opps-pixel-room',
-      },
-      body: JSON.stringify({ query, variables: { login: USERNAME } }),
-      signal: AbortSignal.timeout(10000),
+    const firstData = await graphqlRequest(baseQuery, {
+      login: USERNAME,
+      prQuery: `author:${USERNAME} type:pr`,
+      cursor: null,
     });
-
-    if (!res.ok) throw new Error(`GitHub GraphQL HTTP ${res.status}`);
-    const json = await res.json();
-    if (json.errors?.length) throw new Error(json.errors.map((e) => e.message).join('; '));
-
-    const user = json.data?.user;
+    const user = firstData?.user;
     if (!user) throw new Error(`User "${USERNAME}" not found`);
 
-    const repoNodes = user.repositories?.nodes || [];
+    // Paginate all owned non-fork repositories (including archived)
+    const repoNodes = [...(user.repositories?.nodes || [])];
+    let pageInfo = user.repositories?.pageInfo;
+    while (pageInfo?.hasNextPage && pageInfo?.endCursor) {
+      const nextData = await graphqlRequest(repoPageQuery, {
+        login: USERNAME,
+        cursor: pageInfo.endCursor,
+      });
+      const nextRepos = nextData?.user?.repositories;
+      repoNodes.push(...(nextRepos?.nodes || []));
+      pageInfo = nextRepos?.pageInfo;
+    }
+
     const totalStars = repoNodes.reduce((sum, r) => sum + (r.stargazerCount || 0), 0);
+    const repoStarBreakdown = repoNodes.map((r) => ({ name: r.name, stars: r.stargazerCount || 0 }));
+    const prSearchCount = firstData?.search?.issueCount ?? 0;
+
+    // Fetch scoped contribution windows (year-by-year for all-time, or single 365d window)
+    const windows = buildScopeWindows(user.createdAt, STATS_SCOPE);
+    let totalCommits = 0;
+    let totalPRs = 0;
+    const commitsPerYear = [];
+    const scopedDays = [];
+
+    for (const w of windows) {
+      const wData = await graphqlRequest(windowQuery, {
+        login: USERNAME,
+        from: w.from,
+        to: w.to,
+      });
+      const ccW = wData?.user?.contributionsCollection;
+      const cYear = ccW?.totalCommitContributions ?? 0;
+      const pYear = ccW?.totalPullRequestContributions ?? 0;
+      totalCommits += cYear;
+      totalPRs += pYear;
+      commitsPerYear.push({ year: w.year, commits: cYear });
+      const wDays = (ccW?.contributionCalendar?.weeks || []).flatMap(
+        (wk) => wk.contributionDays || []
+      );
+      scopedDays.push(...wDays);
+    }
+
+    const streaks = computeStreaks(scopedDays);
 
     const sortedRepos = [...repoNodes].sort((a, b) => {
       const starDiff = (b.stargazerCount || 0) - (a.stargazerCount || 0);
@@ -1030,14 +1217,10 @@ async function fetchGitHubData() {
         color: langColor(name, info.color),
       }));
 
-    const cc = user.contributionsCollection;
-    const cal = cc?.contributionCalendar;
+    const cal = user.contributionsCollection?.contributionCalendar;
     const rawWeeks = cal?.weeks || [];
     const calendarWeeks = rawWeeks.slice(-52);
-    const allDays = rawWeeks.flatMap((w) => w.contributionDays || []);
-    const { currentStreak, longestStreak } = computeStreaks(allDays);
 
-    console.log(`[ok] Fetched live GitHub GraphQL data for @${USERNAME}.`);
     const result = {
       username: USERNAME,
       name: user.name || USERNAME,
@@ -1046,11 +1229,16 @@ async function fetchGitHubData() {
       company: user.company || '',
       followers: user.followers?.totalCount ?? 0,
       publicRepos: user.repositories?.totalCount ?? repoNodes.length,
-      totalCommits: (cc?.totalCommitContributions ?? 0) + (cc?.restrictedContributionsCount ?? 0),
-      totalPRs: cc?.totalPullRequestContributions ?? 0,
+      totalCommits,
+      totalPRs,
+      prSearchCount,
+      commitsPerYear,
       totalStars,
-      currentStreak,
-      longestStreak,
+      repoStarBreakdown,
+      currentStreak: streaks.currentStreak,
+      longestStreak: streaks.longestStreak,
+      longestStart: streaks.longestStart,
+      longestEnd: streaks.longestEnd,
       totalContributions: cal?.totalContributions ?? 0,
       weatherScene,
       avatarDataUri,
@@ -1059,9 +1247,10 @@ async function fetchGitHubData() {
       repos: repos.length ? repos : SAMPLE_DATA.repos,
       calendarWeeks: calendarWeeks.length ? calendarWeeks : SAMPLE_DATA.calendarWeeks,
     };
-    logActivitySummary(result);
+    printVerificationTable(result);
     return result;
   } catch (err) {
+    console.error(`STATS: real data fetch FAILED: ${err.message}`);
     console.error(`ACTIVITY: real data fetch FAILED: ${err.message}`);
     process.exit(1);
   }
@@ -1530,23 +1719,37 @@ function renderAboutSvg(data) {
 </svg>`;
 }
 
+function formatStatNumber(num, suffix = '', maxColWidth = 186) {
+  const plain = `${Math.trunc(num)}${suffix}`;
+  if (measurePixelTextCols(plain) * 3.5 <= maxColWidth) {
+    return plain;
+  }
+  if (num >= 1000) {
+    const kVal = `${(num / 1000).toFixed(1).replace(/\.0$/, '')}K${suffix}`;
+    if (measurePixelTextCols(kVal) * 3.5 <= maxColWidth) return kVal;
+  }
+  return plain;
+}
+
 function renderStatsSvg(data) {
   const width = 860;
-  const height = 94;
+  const height = 112;
+  const scopeText = STATS_SCOPE === 'all-time' ? 'all time' : 'last 12 months';
   const items = [
-    { value: String(data.totalCommits), label: 'COMMITS' },
-    { value: String(data.totalPRs), label: 'PULL REQS' },
-    { value: String(data.totalStars), label: 'STARS' },
-    { value: `${data.longestStreak}D`, label: 'BEST STREAK' },
+    { value: formatStatNumber(data.totalCommits), label: 'COMMITS' },
+    { value: formatStatNumber(data.totalPRs), label: 'PULL REQS' },
+    { value: formatStatNumber(data.totalStars), label: 'STARS' },
+    { value: formatStatNumber(data.longestStreak, 'D'), label: 'BEST STREAK' },
   ];
 
   const cols = items
     .map((item, idx) => {
       const cx = 28 + idx * 208;
+      const pxSize = measurePixelTextCols(item.value) * 3.5 <= 186 ? 3.5 : 2.5;
       return `
       <g>
-        ${renderPixelText({ text: item.value, x: cx, y: 20, pixelSize: 3.5, fill: COLORS.textPrimary })}
-        ${renderPixelText({ text: item.label, x: cx, y: 58, pixelSize: 2, fill: COLORS.textMuted })}
+        ${renderPixelText({ text: item.value, x: cx, y: 18, pixelSize: pxSize, fill: COLORS.textPrimary })}
+        ${renderPixelText({ text: item.label, x: cx, y: 54, pixelSize: 2, fill: COLORS.textMuted })}
       </g>`;
     })
     .join('');
@@ -1554,6 +1757,7 @@ function renderStatsSvg(data) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="GitHub Stats">
   <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${COLORS.bgCard}" stroke="${COLORS.border}" stroke-width="1.5" />
   ${cols}
+  <text x="28" y="96" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10.5">commits and pull requests: ${scopeText}</text>
 </svg>`;
 }
 
