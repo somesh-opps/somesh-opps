@@ -666,7 +666,7 @@ function renderMixtapeSvg(data) {
       <rect x="44" y="42" width="360" height="172" rx="8" />
     </clipPath>
     <clipPath id="mx-avatar-clip">
-      <circle cx="370" cy="88" r="20" />
+      <circle cx="369" cy="104" r="18" />
     </clipPath>
   </defs>
 
@@ -689,38 +689,38 @@ function renderMixtapeSvg(data) {
     <g clip-path="url(#mx-label-clip)">
       <rect x="44" y="42" width="360" height="172" fill="${COLORS.cream}" />
       <!-- Blue Top Label Strip -->
-      <rect x="44" y="42" width="360" height="27" fill="url(#mx-blue-strip)" />
-      <text x="58" y="59.5" fill="#ffffff" font-family="${FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.6">SIDE A • ${escapeXml(topLang)}</text>
-      <text x="390" y="59.5" text-anchor="end" fill="#dcebff" font-family="${FONT_MONO}" font-size="9.5" font-weight="600" letter-spacing="1">C-90</text>
+      <rect x="44" y="42" width="360" height="26" fill="url(#mx-blue-strip)" />
+      <text x="58" y="59" fill="#ffffff" font-family="${FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.6">SIDE A • ${escapeXml(topLang)}</text>
+      <text x="390" y="59" text-anchor="end" fill="#dcebff" font-family="${FONT_MONO}" font-size="9.5" font-weight="600" letter-spacing="1">C-90</text>
 
-      <!-- Cream Label Ruled Lines -->
-      <line x1="58" y1="106" x2="338" y2="106" stroke="${COLORS.beige}" stroke-width="1" />
-      <line x1="58" y1="124" x2="338" y2="124" stroke="${COLORS.beige}" stroke-width="1" />
+      <!-- Cream Label Ruled Lines (stop cleanly before avatar) -->
+      <line x1="58" y1="106" x2="334" y2="106" stroke="${COLORS.beige}" stroke-width="1" />
+      <line x1="58" y1="128" x2="334" y2="128" stroke="${COLORS.beige}" stroke-width="1" />
 
-      <!-- Name & Subtitle -->
-      <text x="58" y="92" fill="${COLORS.inkDark}" font-family="${FONT_SANS}" font-size="17" font-weight="700">${escapeXml(truncate(data.name, 26))}</text>
-      <text x="58" y="118" fill="${COLORS.inkMuted}" font-family="${FONT_SANS}" font-size="12" font-weight="500">Greatest hits, ${data.year}</text>
+      <!-- Name & Subtitle (vertically centered with avatar at cy=104) -->
+      <text x="58" y="97" fill="${COLORS.inkDark}" font-family="${FONT_SANS}" font-size="16" font-weight="700">${escapeXml(truncate(data.name, 24))}</text>
+      <text x="58" y="121" fill="${COLORS.inkMuted}" font-family="${FONT_SANS}" font-size="11.5" font-weight="500">Greatest hits, ${data.year}</text>
 
-      <!-- Small Circular Avatar with Blue Ring -->
-      <circle cx="370" cy="88" r="22.5" fill="${COLORS.cream}" stroke="${COLORS.blue}" stroke-width="2.5" />
-      <image href="${data.avatarDataUri}" x="350" y="68" width="40" height="40" clip-path="url(#mx-avatar-clip)" preserveAspectRatio="xMidYMid slice" />
+      <!-- Small Circular Avatar with Blue Ring (inside cream label, >=8px below blue strip, >=6px above reel window) -->
+      <circle cx="369" cy="104" r="19.5" fill="${COLORS.cream}" stroke="${COLORS.blue}" stroke-width="2.5" />
+      <image href="${data.avatarDataUri}" x="351" y="86" width="36" height="36" clip-path="url(#mx-avatar-clip)" preserveAspectRatio="xMidYMid slice" />
     </g>
 
     <!-- Label subtle border -->
     <rect x="44" y="42" width="360" height="172" rx="8" fill="none" stroke="${COLORS.creamBorder}" stroke-width="1" />
 
     <!-- Dark Tape Window with Two Spinning Reels -->
-    <rect x="74" y="136" width="300" height="66" rx="33" fill="#0b0f15" stroke="#283344" stroke-width="1.5" />
+    <rect x="74" y="140" width="300" height="62" rx="31" fill="#0b0f15" stroke="#283344" stroke-width="1.5" />
     <!-- Center Magnetic Tape Viewing Window -->
-    <rect x="168" y="150" width="112" height="38" rx="4" fill="#06090e" stroke="#212b3a" stroke-width="1" />
-    <line x1="176" y1="169" x2="272" y2="169" stroke="#2f74c0" stroke-opacity="0.45" stroke-width="2" />
-    <line x1="196" y1="154" x2="196" y2="160" stroke="#475569" stroke-width="1" />
-    <line x1="224" y1="154" x2="224" y2="162" stroke="#64748b" stroke-width="1" />
-    <line x1="252" y1="154" x2="252" y2="160" stroke="#475569" stroke-width="1" />
-    <text x="224" y="182" text-anchor="middle" fill="#64748b" font-family="${FONT_MONO}" font-size="7.5" letter-spacing="1.2">100   50   0</text>
+    <rect x="168" y="152" width="112" height="38" rx="4" fill="#06090e" stroke="#212b3a" stroke-width="1" />
+    <line x1="176" y1="171" x2="272" y2="171" stroke="#2f74c0" stroke-opacity="0.45" stroke-width="2" />
+    <line x1="196" y1="156" x2="196" y2="162" stroke="#475569" stroke-width="1" />
+    <line x1="224" y1="156" x2="224" y2="164" stroke="#64748b" stroke-width="1" />
+    <line x1="252" y1="156" x2="252" y2="162" stroke="#475569" stroke-width="1" />
+    <text x="224" y="184" text-anchor="middle" fill="#64748b" font-family="${FONT_MONO}" font-size="7.5" letter-spacing="1.2">100   50   0</text>
 
-    ${renderCassetteReel(132, 169, '5.5s', false)}
-    ${renderCassetteReel(316, 169, '5.5s', false)}
+    ${renderCassetteReel(132, 171, '5.5s', false)}
+    ${renderCassetteReel(316, 171, '5.5s', false)}
 
     <!-- Bottom Cassette Trapezoid Bridge -->
     <path d="M 94 280 L 110 236 L 338 236 L 354 280 Z" fill="#10151c" stroke="#293547" stroke-width="1.3" />
