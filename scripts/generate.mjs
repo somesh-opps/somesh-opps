@@ -690,7 +690,7 @@ function renderMixtapeSvg(data) {
       <rect x="44" y="42" width="360" height="172" rx="8" />
     </clipPath>
     <clipPath id="mx-avatar-clip">
-      <circle cx="370" cy="88" r="20" />
+      <circle cx="369" cy="101" r="18.5" />
     </clipPath>
   </defs>
 
@@ -713,21 +713,21 @@ function renderMixtapeSvg(data) {
     <g clip-path="url(#mx-label-clip)">
       <rect x="44" y="42" width="360" height="172" fill="${COLORS.cream}" />
       <!-- Blue Top Label Strip -->
-      <rect x="44" y="42" width="360" height="27" fill="url(#mx-blue-strip)" />
-      <text x="58" y="59.5" fill="#ffffff" font-family="${FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.6">SIDE A • ${escapeXml(topLang)}</text>
-      <text x="390" y="59.5" text-anchor="end" fill="#dcebff" font-family="${FONT_MONO}" font-size="9.5" font-weight="600" letter-spacing="1">C-90</text>
+      <rect x="44" y="42" width="360" height="26" fill="url(#mx-blue-strip)" />
+      <text x="58" y="59" fill="#ffffff" font-family="${FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.6">SIDE A • ${escapeXml(topLang)}</text>
+      <text x="390" y="59" text-anchor="end" fill="#dcebff" font-family="${FONT_MONO}" font-size="9.5" font-weight="600" letter-spacing="1">C-90</text>
 
       <!-- Cream Label Ruled Lines -->
-      <line x1="58" y1="106" x2="338" y2="106" stroke="${COLORS.beige}" stroke-width="1" />
-      <line x1="58" y1="124" x2="338" y2="124" stroke="${COLORS.beige}" stroke-width="1" />
+      <line x1="58" y1="102" x2="336" y2="102" stroke="${COLORS.beige}" stroke-width="1" />
+      <line x1="58" y1="126" x2="336" y2="126" stroke="${COLORS.beige}" stroke-width="1" />
 
       <!-- Name & Subtitle -->
-      <text x="58" y="92" fill="${COLORS.inkDark}" font-family="${FONT_SANS}" font-size="17" font-weight="700">${escapeXml(truncate(data.name, 26))}</text>
-      <text x="58" y="118" fill="${COLORS.inkMuted}" font-family="${FONT_SANS}" font-size="12" font-weight="500">Greatest hits, ${data.year}</text>
+      <text x="58" y="95" fill="${COLORS.inkDark}" font-family="${FONT_SANS}" font-size="16.5" font-weight="700">${escapeXml(truncate(data.name, 24))}</text>
+      <text x="58" y="119" fill="${COLORS.inkMuted}" font-family="${FONT_SANS}" font-size="12" font-weight="500">Greatest hits, ${data.year}</text>
 
-      <!-- Small Circular Avatar with Blue Ring -->
-      <circle cx="370" cy="88" r="22.5" fill="${COLORS.cream}" stroke="${COLORS.blue}" stroke-width="2.5" />
-      <image href="${data.avatarDataUri}" x="350" y="68" width="40" height="40" clip-path="url(#mx-avatar-clip)" preserveAspectRatio="xMidYMid slice" />
+      <!-- Small Circular Avatar with Blue Ring (42px outer diameter, inside cream label) -->
+      <circle cx="369" cy="101" r="19.75" fill="${COLORS.cream}" stroke="${COLORS.blue}" stroke-width="2.5" />
+      <image href="${data.avatarDataUri}" x="350.5" y="82.5" width="37" height="37" clip-path="url(#mx-avatar-clip)" preserveAspectRatio="xMidYMid slice" />
     </g>
 
     <!-- Label subtle border -->

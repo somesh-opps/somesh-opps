@@ -28,5 +28,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/somesh-opps"></a><br />
+  <a href="https://github.com/somesh-opps"><strong>GitHub</strong></a><br />
+  <sub>Mixtape · tracks are my repos, plays are stars</sub>
 </p>
