@@ -10,7 +10,7 @@ const ASSETS_DIR = path.join(ROOT_DIR, 'assets');
 const PROFILE_IMAGE_PATH = path.join(ROOT_DIR, 'profileimage.jpeg');
 
 const USERNAME = process.env.GITHUB_USERNAME || 'somesh-opps';
-const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
+const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_PAT || '';
 const FORCE_SAMPLE = process.argv.includes('--sample');
 
 const FONT_MONO =
@@ -148,13 +148,15 @@ function buildSampleCalendar() {
   const lastCount = Math.max(1, 193 - sum);
   add(51, 6, lastCount);
 
+  const baseMs = Date.UTC(2025, 11, 7); // 52 weeks ending 2026-12-05
   for (let w = 0; w < 52; w++) {
     const contributionDays = [];
     for (let d = 0; d < 7; d++) {
+      const isoDate = new Date(baseMs + (w * 7 + d) * 86400000).toISOString().slice(0, 10);
       contributionDays.push({
         contributionCount: counts.get(`${w},${d}`) || 0,
         weekday: d,
-        date: `2026-${String(Math.floor((w * 7 + d) / 30) + 1).padStart(2, '0')}-${String(((w * 7 + d) % 28) + 1).padStart(2, '0')}`,
+        date: isoDate,
       });
     }
     weeks.push({ contributionDays });
@@ -866,26 +868,51 @@ async function fetchLatestCommits() {
   }
 }
 
-async function fetchGitHubData() {
-  const [avatarDataUri, weatherScene, commits] = await Promise.all([
-    loadPixelAvatarDataUri(),
-    fetchWeatherScene(),
-    fetchLatestCommits(),
-  ]);
+function logActivitySummary(data) {
+  const days = (data.calendarWeeks || [])
+    .slice(-52)
+    .flatMap((w) => w.contributionDays || []);
+  const activeDays = days.filter((d) => (d.contributionCount || 0) > 0);
+  const recent5 = [...activeDays]
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+    .slice(0, 5)
+    .map((d) => `${d.date}: ${d.contributionCount}`)
+    .join(', ');
 
-  if (FORCE_SAMPLE || !TOKEN) {
-    console.log(
-      FORCE_SAMPLE
-        ? '[info] --sample flag set; using fallback profile data.'
-        : '[info] GITHUB_TOKEN not set; using fallback profile data.'
-    );
-    return {
+  console.log(
+    `[stats] totalContributions=${data.totalContributions} | activeDays=${activeDays.length} | currentStreak=${data.currentStreak} | longestStreak=${data.longestStreak}`
+  );
+  console.log(`[stats] 5 most recent active dates: ${recent5 || 'none'}`);
+}
+
+async function fetchGitHubData() {
+  if (FORCE_SAMPLE) {
+    console.log('USING SAMPLE DATA');
+    const [avatarDataUri, weatherScene, commits] = await Promise.all([
+      loadPixelAvatarDataUri(),
+      fetchWeatherScene(),
+      fetchLatestCommits(),
+    ]);
+    const sampleResult = {
       ...SAMPLE_DATA,
       avatarDataUri,
       weatherScene,
       commits,
     };
+    logActivitySummary(sampleResult);
+    return sampleResult;
   }
+
+  if (!TOKEN) {
+    console.error('ACTIVITY: real data fetch FAILED: GITHUB_TOKEN and GH_PAT are not set');
+    process.exit(1);
+  }
+
+  const [avatarDataUri, weatherScene, commits] = await Promise.all([
+    loadPixelAvatarDataUri(),
+    fetchWeatherScene(),
+    fetchLatestCommits(),
+  ]);
 
   const query = `
     query ($login: String!) {
@@ -1011,7 +1038,7 @@ async function fetchGitHubData() {
     const { currentStreak, longestStreak } = computeStreaks(allDays);
 
     console.log(`[ok] Fetched live GitHub GraphQL data for @${USERNAME}.`);
-    return {
+    const result = {
       username: USERNAME,
       name: user.name || USERNAME,
       bio: user.bio || SAMPLE_DATA.bio,
@@ -1032,14 +1059,11 @@ async function fetchGitHubData() {
       repos: repos.length ? repos : SAMPLE_DATA.repos,
       calendarWeeks: calendarWeeks.length ? calendarWeeks : SAMPLE_DATA.calendarWeeks,
     };
+    logActivitySummary(result);
+    return result;
   } catch (err) {
-    console.warn(`[warn] GitHub API failed (${err.message}); falling back to sample data.`);
-    return {
-      ...SAMPLE_DATA,
-      avatarDataUri,
-      weatherScene,
-      commits,
-    };
+    console.error(`ACTIVITY: real data fetch FAILED: ${err.message}`);
+    process.exit(1);
   }
 }
 
@@ -1659,15 +1683,21 @@ function renderActivitySvg(data) {
     paddedWeeks.unshift({ contributionDays: [] });
   }
 
-  const gridCounts = Array.from({ length: cols }, (_, c) => {
-    const colCounts = new Array(rows).fill(0);
+  const gridCounts = Array.from({ length: cols }, () => new Array(rows).fill(0));
+  const gridDates = Array.from({ length: cols }, (_, c) =>
+    Array.from({ length: rows }, (__, r) => `w${String(c).padStart(2, '0')}d${r}`)
+  );
+
+  for (let c = 0; c < cols; c++) {
     const days = paddedWeeks[c]?.contributionDays || [];
     days.forEach((day, idx) => {
       const r = typeof day.weekday === 'number' ? day.weekday : idx;
-      if (r >= 0 && r < rows) colCounts[r] = day.contributionCount || 0;
+      if (r >= 0 && r < rows) {
+        gridCounts[c][r] = day.contributionCount || 0;
+        if (day.date) gridDates[c][r] = day.date;
+      }
     });
-    return colCounts;
-  });
+  }
 
   // Compute quartile thresholds over non-zero counts for levels 1..4
   const nonZero = gridCounts.flat().filter((c) => c > 0).sort((a, b) => a - b);
@@ -1688,87 +1718,186 @@ function renderActivitySvg(data) {
 
   const levelColors = ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'];
 
-  // Build boustrophedon path through cell centres:
-  // 5 lead-in cells left of col 0 -> 52x7 grid sweep -> 5 lead-out cells right of col 51
-  const cx = (col) => gridX + col * step + cell / 2;
-  const cy = (row) => gridY + row * step + cell / 2;
-
-  const pathPoints = [];
-  for (let c = -5; c <= -1; c++) {
-    pathPoints.push([cx(c), cy(0)]);
-  }
-
-  const cellPathIdx = Array.from({ length: cols }, () => new Array(rows).fill(0));
-  for (let c = 0; c < cols; c++) {
-    if (c % 2 === 0) {
-      for (let r = 0; r < rows; r++) {
-        cellPathIdx[c][r] = pathPoints.length;
-        pathPoints.push([cx(c), cy(r)]);
-      }
-    } else {
-      for (let r = rows - 1; r >= 0; r--) {
-        cellPathIdx[c][r] = pathPoints.length;
-        pathPoints.push([cx(c), cy(r)]);
-      }
-    }
-  }
-
-  // Since col 51 is odd, the sweep finishes at (51, 0); slide out 5 cells right along row 0
-  for (let c = cols; c <= cols + 4; c++) {
-    pathPoints.push([cx(c), cy(0)]);
-  }
-
-  const totalPathCells = pathPoints.length;
-  const totalSegments = totalPathCells - 1;
-  const loopDur = Math.min(45, Math.max(25, Number((totalPathCells * 0.045).toFixed(2))));
-  const pathStr = `M ${pathPoints.map(([px, py]) => `${px},${py}`).join(' L ')}`;
-
-  // Render 52x7 grid cells (food cells animate to empty when head reaches them)
-  const cellMarkup = [];
-  const popMarkup = [];
-  let snakeScore = 0;
-
+  // Collect all food cells and sort by count ASCENDING, tie-breaking by oldest date first
+  const foods = [];
   for (let c = 0; c < cols; c++) {
     for (let r = 0; r < rows; r++) {
       const count = gridCounts[c][r];
-      snakeScore += count;
+      if (count > 0) {
+        foods.push({
+          col: c,
+          row: r,
+          count,
+          date: gridDates[c][r],
+          lvl: levelFor(count),
+        });
+      }
+    }
+  }
+  foods.sort((a, b) => {
+    if (a.count !== b.count) return a.count - b.count;
+    const dCmp = a.date.localeCompare(b.date);
+    if (dCmp !== 0) return dCmp;
+    return a.col - b.col || a.row - b.row;
+  });
+
+  // Build orthogonal cell-center path avoiding 180-degree neck reversals
+  const cx = (col) => gridX + col * step + cell / 2;
+  const cy = (row) => gridY + row * step + cell / 2;
+
+  const startRow = foods.length ? foods[0].row : 3;
+  const pathCells = [];
+  for (let c = -3; c <= -1; c++) {
+    pathCells.push([c, startRow]);
+  }
+
+  let curC = -1;
+  let curR = startRow;
+  let prevDc = 1;
+  let prevDr = 0;
+
+  const pushStep = (nc, nr) => {
+    prevDc = nc - curC;
+    prevDr = nr - curR;
+    curC = nc;
+    curR = nr;
+    pathCells.push([curC, curR]);
+  };
+
+  const moveAxis = (targetC, targetR) => {
+    while (curC !== targetC) {
+      pushStep(curC + (targetC > curC ? 1 : -1), curR);
+    }
+    while (curR !== targetR) {
+      pushStep(curC, curR + (targetR > curR ? 1 : -1));
+    }
+  };
+
+  const moveAxisVertFirst = (targetC, targetR) => {
+    while (curR !== targetR) {
+      pushStep(curC, curR + (targetR > curR ? 1 : -1));
+    }
+    while (curC !== targetC) {
+      pushStep(curC + (targetC > curC ? 1 : -1), curR);
+    }
+  };
+
+  const mealSteps = [];
+  for (const food of foods) {
+    const dc = Math.sign(food.col - curC);
+    const dr = Math.sign(food.row - curR);
+
+    if (dc !== 0 && dr !== 0) {
+      // Pick non-reversing axis first
+      if (dc === -prevDc && prevDc !== 0) {
+        moveAxisVertFirst(food.col, food.row);
+      } else {
+        moveAxis(food.col, food.row);
+      }
+    } else if (dc !== 0 && dc === -prevDc && curC >= 0) {
+      // Collinear horizontal reversal: sidestep 1 cell vertically first
+      const sideR = curR + 1 < rows ? curR + 1 : curR - 1;
+      pushStep(curC, sideR);
+      moveAxis(food.col, food.row);
+    } else if (dr !== 0 && dr === -prevDr && curC >= 0) {
+      // Collinear vertical reversal: sidestep 1 cell horizontally first
+      const sideC = curC + 1 < cols ? curC + 1 : curC - 1;
+      pushStep(sideC, curR);
+      moveAxisVertFirst(food.col, food.row);
+    } else {
+      moveAxis(food.col, food.row);
+    }
+
+    mealSteps.push(pathCells.length - 1);
+  }
+
+  // Exit straight out to the right so the entire grown snake clears the playfield before the 1.5s pause
+  const maxLen = 3 + foods.length;
+  const exitEndCol = Math.max(cols + 3, cols + maxLen + 1);
+  while (curC < exitEndCol) {
+    pushStep(curC + 1, curR);
+  }
+
+  const totalSteps = pathCells.length - 1;
+  const pauseDur = 1.5;
+  const rawMoveDur = totalSteps * 0.04;
+  const moveDur = Math.min(58.5, Math.max(18.5, Number(rawMoveDur.toFixed(2))));
+  const loopDur = Number((moveDur + pauseDur).toFixed(2));
+  const moveFrac = Number((moveDur / loopDur).toFixed(6));
+  const stepDur = moveDur / totalSteps;
+
+  // Compact orthogonal SVG path string (relative h/v runs keep activity.svg tiny)
+  const pathParts = [`M${cx(pathCells[0][0])},${cy(pathCells[0][1])}`];
+  let idxP = 1;
+  while (idxP < pathCells.length) {
+    const dc = pathCells[idxP][0] - pathCells[idxP - 1][0];
+    const dr = pathCells[idxP][1] - pathCells[idxP - 1][1];
+    let run = 1;
+    while (
+      idxP + run < pathCells.length &&
+      pathCells[idxP + run][0] - pathCells[idxP + run - 1][0] === dc &&
+      pathCells[idxP + run][1] - pathCells[idxP + run - 1][1] === dr
+    ) {
+      run++;
+    }
+    if (dc !== 0) pathParts.push(`h${dc * run * step}`);
+    else pathParts.push(`v${dr * run * step}`);
+    idxP += run;
+  }
+  const pathStr = pathParts.join('');
+
+  // Map food cells to their exact eat step
+  const eatStepMap = new Map();
+  foods.forEach((f, i) => {
+    eatStepMap.set(`${f.col},${f.row}`, mealSteps[i]);
+  });
+
+  // Render 52x7 grid cells (level-0 cells never animate)
+  const cellMarkup = [];
+  for (let c = 0; c < cols; c++) {
+    for (let r = 0; r < rows; r++) {
+      const count = gridCounts[c][r];
       const lvl = levelFor(count);
       const x = gridX + c * step;
       const y = gridY + r * step;
 
       if (lvl === 0) {
         cellMarkup.push(
-          `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2" fill="${levelColors[0]}" />`
+          `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2" fill="${levelColors[0]}"/>`
         );
       } else {
         const colColor = levelColors[lvl];
-        const t = cellPathIdx[c][r] / totalSegments;
-        const t1 = t.toFixed(5);
-        const t2 = Math.min(0.9998, t + 0.0001).toFixed(5);
-        const tPopEnd = Math.min(0.9999, t + 0.007).toFixed(5);
+        const eatStep = eatStepMap.get(`${c},${r}`);
+        const t = ((eatStep / totalSteps) * moveFrac).toFixed(5);
         cellMarkup.push(
-          `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2" fill="${colColor}"><animate attributeName="fill" calcMode="discrete" dur="${loopDur}s" repeatCount="indefinite" values="${colColor};${colColor};${levelColors[0]};${levelColors[0]}" keyTimes="0;${t1};${t2};1"/></rect>`
-        );
-        popMarkup.push(
-          `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2" fill="none" stroke="#56d364" stroke-width="1.5" opacity="0"><animate attributeName="opacity" calcMode="discrete" dur="${loopDur}s" repeatCount="indefinite" values="0;0;0.95;0;0" keyTimes="0;${t1};${t2};${tPopEnd};1"/></rect>`
+          `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2" fill="${colColor}"><animate attributeName="fill" calcMode="discrete" dur="${loopDur}s" repeatCount="indefinite" values="${colColor};${levelColors[0]};${levelColors[0]}" keyTimes="0;${t};1"/></rect>`
         );
       }
     }
   }
 
-  // Snake: 6 segments (head k=0 bright green with eyes, body k=1..5 fading to #006d32)
-  const segmentColors = ['#39d353', '#2ec44b', '#26a641', '#1b943a', '#0f8035', '#006d32'];
-  const stepDur = loopDur / totalSegments;
-  // Render tail-to-head so the head draws on top
+  // Snake segments: starts length 3 (k=0,1,2), grows +1 per meal (k=3..maxLen-1)
+  // Render tail-to-head so the bright head draws on top
   const snakeMarkup = [];
-  for (let k = segmentColors.length - 1; k >= 0; k--) {
+  const moveFracStr = moveFrac.toFixed(5);
+  for (let k = maxLen - 1; k >= 0; k--) {
     const begin = k === 0 ? '0s' : `-${(loopDur - k * stepDur).toFixed(3)}s`;
-    const eyes =
-      k === 0
-        ? `<rect x="6" y="2" width="2" height="2" fill="#0d1117" /><rect x="6" y="6" width="2" height="2" fill="#0d1117" />`
-        : '';
+    const isHead = k === 0;
+    const isTail = k === maxLen - 1 || (foods.length === 0 && k === 2);
+    const fill = isHead ? '#39d353' : isTail ? '#006d32' : '#26a641';
+    const eyes = isHead
+      ? `<rect x="6" y="2" width="2" height="2" fill="#0d1117"/><rect x="6" y="6" width="2" height="2" fill="#0d1117"/>`
+      : '';
+
+    let opacityAnim = '';
+    if (k >= 3) {
+      const mealIdx = k - 3;
+      const tEat = ((mealSteps[mealIdx] / totalSteps) * moveFrac).toFixed(5);
+      opacityAnim = `<animate attributeName="opacity" calcMode="discrete" dur="${loopDur}s" repeatCount="indefinite" values="0;1;0" keyTimes="0;${tEat};${moveFracStr}"/>`;
+    }
+
     snakeMarkup.push(
-      `<g transform="translate(-5,-5)"><g><rect x="0" y="0" width="10" height="10" rx="2" fill="${segmentColors[k]}" />${eyes}<animateMotion path="${pathStr}" dur="${loopDur}s" begin="${begin}" repeatCount="indefinite" calcMode="linear" /></g></g>`
+      `<g transform="translate(-5,-5)"${k >= 3 ? ' opacity="0"' : ''}>${opacityAnim}<g><rect x="0" y="0" width="10" height="10" rx="2" fill="${fill}"/>${eyes}<animateMotion dur="${loopDur}s" begin="${begin}" repeatCount="indefinite" calcMode="linear" keyPoints="0;1;1" keyTimes="0;${moveFracStr};1"><mpath href="#snakePath"/></animateMotion></g></g>`
     );
   }
 
@@ -1777,36 +1906,33 @@ function renderActivitySvg(data) {
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="52 Week GitHub Contribution Snake">
   <defs>
+    <path id="snakePath" d="${pathStr}"/>
     <clipPath id="act-playfield">
-      <rect x="${gridX - 4}" y="${gridY - 8}" width="${gridWidth + 8}" height="${gridHeight + 16}" rx="4" />
+      <rect x="${gridX - 2}" y="${gridY - 4}" width="${gridWidth + 4}" height="${gridHeight + 8}" rx="3"/>
     </clipPath>
   </defs>
 
-  <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${COLORS.bgCard}" stroke="${COLORS.border}" stroke-width="1.5" />
+  <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${COLORS.bgCard}" stroke="${COLORS.border}" stroke-width="1.5"/>
   <text x="28" y="34" fill="${COLORS.green}" font-family="${FONT_MONO}" font-size="11.5" font-weight="700" letter-spacing="1.4">&gt; ACTIVITY</text>
 
-  <!-- Playfield: 52x7 grid + eat pop + snake above grid -->
+  <!-- Playfield: 52x7 grid + snake above grid -->
   <g clip-path="url(#act-playfield)" shape-rendering="crispEdges">
     ${cellMarkup.join('')}
-    ${popMarkup.join('')}
     ${snakeMarkup.join('')}
   </g>
 
   <text x="28" y="176" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10.5">snake eats my contributions · 52 weeks</text>
 
-  <!-- Right: 4 Stacked Stats -->
+  <!-- Right: 3 Evenly Spaced Stats Vertically Centered Next to Grid -->
   <g>
-    <text x="684" y="42" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10" font-weight="700" letter-spacing="1">CURRENT STREAK</text>
-    <text x="684" y="61" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="16" font-weight="700">${data.currentStreak} ${data.currentStreak === 1 ? 'day' : 'days'}</text>
+    <text x="684" y="60" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10" font-weight="700" letter-spacing="1">CURRENT STREAK</text>
+    <text x="684" y="80" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="17" font-weight="700">${data.currentStreak} ${data.currentStreak === 1 ? 'day' : 'days'}</text>
 
-    <text x="684" y="88" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10" font-weight="700" letter-spacing="1">BEST STREAK</text>
-    <text x="684" y="107" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="16" font-weight="700">${data.longestStreak} ${data.longestStreak === 1 ? 'day' : 'days'}</text>
+    <text x="684" y="106" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10" font-weight="700" letter-spacing="1">BEST STREAK</text>
+    <text x="684" y="126" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="17" font-weight="700">${data.longestStreak} ${data.longestStreak === 1 ? 'day' : 'days'}</text>
 
-    <text x="684" y="134" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10" font-weight="700" letter-spacing="1">THIS YEAR</text>
-    <text x="684" y="153" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="16" font-weight="700">${data.totalContributions}</text>
-
-    <text x="684" y="180" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10" font-weight="700" letter-spacing="1">SNAKE SCORE</text>
-    <text x="684" y="199" fill="${COLORS.green}" font-family="${FONT_MONO}" font-size="16" font-weight="700">${snakeScore} commits</text>
+    <text x="684" y="152" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10" font-weight="700" letter-spacing="1">THIS YEAR</text>
+    <text x="684" y="172" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="17" font-weight="700">${data.totalContributions}</text>
   </g>
 </svg>`;
 }
