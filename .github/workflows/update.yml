@@ -31,9 +31,9 @@ jobs:
 
       - name: Generate pixel room SVGs
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
-          GH_PAT: ${{ secrets.GH_PAT }}
-          GITHUB_USERNAME: ${{ github.repository_owner }}
+          GITHUB_TOKEN: ${{ secrets.GH_PAT}}
+          GH_PAT: ${{ secrets.GH_PAT}}
+          GITHUB_USERNAME: ${{ github.repository_owner}}
         run: node scripts/generate.mjs
 
       - name: Commit and push changed assets
