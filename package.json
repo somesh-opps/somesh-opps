@@ -1,0 +1,11 @@
+{
+  "name": "somesh-opps-profile-assets",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verify:snake": "node scripts/verify-snake.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}

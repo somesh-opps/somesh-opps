@@ -24,7 +24,7 @@ jobs:
       - name: Install dependencies (if any)
         run: |
           if [ -f package.json ]; then
-            npm install --no-audit --no-fund
+            npm ci --omit=dev --no-audit --no-fund
           else
             echo "No package.json, skipping install."
           fi
