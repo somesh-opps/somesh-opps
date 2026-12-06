@@ -648,11 +648,7 @@ function renderMixtapeSvg(data) {
         else if (ratio >= 0.35) fill = COLORS.blue;
         else fill = COLORS.darkBlue;
       }
-      const pulse =
-        val > 0
-          ? `<animate attributeName="opacity" values="0.82;1;0.82" dur="${(2.4 + (idx % 5) * 0.35).toFixed(2)}s" begin="${((idx % 7) * 0.25).toFixed(2)}s" repeatCount="indefinite" />`
-          : '';
-      return `<rect x="${bx}" y="${by}" width="${barW}" height="${bh}" rx="2" fill="${fill}">${pulse}</rect>`;
+      return `<rect x="${bx}" y="${by}" width="${barW}" height="${bh}" rx="2" fill="${fill}" />`;
     })
     .join('');
 
@@ -916,11 +912,7 @@ function renderEqualizerSvg(data) {
         else if (ratio >= 0.36) fill = COLORS.blue;
         else fill = COLORS.lightBlue;
       }
-      const pulse =
-        val > 0
-          ? `<animate attributeName="opacity" values="0.86;1;0.86" dur="${(2.6 + (idx % 4) * 0.4).toFixed(2)}s" begin="${((idx % 6) * 0.2).toFixed(2)}s" repeatCount="indefinite" />`
-          : '';
-      return `<rect x="${bx}" y="${by}" width="${barW}" height="${bh}" rx="2.5" fill="${fill}">${pulse}</rect>`;
+      return `<rect x="${bx}" y="${by}" width="${barW}" height="${bh}" rx="2.5" fill="${fill}" />`;
     })
     .join('');
 
