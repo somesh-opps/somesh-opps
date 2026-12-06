@@ -1,0 +1,50 @@
+{
+  "groups": [
+    {
+      "name": "LANGUAGES",
+      "items": [
+        { "name": "Dart", "level": "auto" },
+        { "name": "TypeScript", "level": "auto" },
+        { "name": "Python", "level": "auto" },
+        { "name": "C++", "level": "auto" }
+      ]
+    },
+    {
+      "name": "FRAMEWORKS",
+      "items": [
+        { "name": "Flutter", "level": 5 },
+        { "name": "React", "level": 4 },
+        { "name": "FastAPI", "level": 4 }
+      ]
+    },
+    {
+      "name": "DATA AND CLOUD",
+      "items": [
+        { "name": "MongoDB", "level": 4 },
+        { "name": "Firebase", "level": 3 },
+        { "name": "Docker", "level": 3 }
+      ]
+    },
+    {
+      "name": "IOT AND EMBEDDED",
+      "items": [
+        { "name": "ESP32", "level": 4 },
+        { "name": "Arduino", "level": 4 }
+      ]
+    }
+  ],
+  "colors": {
+    "Dart": "#00b4ab",
+    "TypeScript": "#3178c6",
+    "Python": "#3572A5",
+    "C++": "#f34b7d",
+    "Flutter": "#02569B",
+    "React": "#61dafb",
+    "FastAPI": "#009688",
+    "MongoDB": "#47a248",
+    "Firebase": "#ffa000",
+    "Docker": "#2496ed",
+    "ESP32": "#e7352c",
+    "Arduino": "#00979d"
+  }
+}

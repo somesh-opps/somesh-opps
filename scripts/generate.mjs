@@ -9,6 +9,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const ASSETS_DIR = path.join(ROOT_DIR, 'assets');
 const PROFILE_IMAGE_PATH = path.join(ROOT_DIR, 'profileimage.jpeg');
 const CONFIG_PATH = path.join(ROOT_DIR, 'projects.config.json');
+const TECHSTACK_CONFIG_PATH = path.join(ROOT_DIR, 'techstack.config.json');
 const README_PATH = path.join(ROOT_DIR, 'README.md');
 
 const USERNAME = process.env.GITHUB_USERNAME || 'somesh-opps';
@@ -90,6 +91,9 @@ const PIXEL_FONT_5X7 = {
   '/': ['00001', '00010', '00010', '00100', '01000', '01000', '10000'],
   ':': ['00000', '01100', '01100', '00000', '01100', '01100', '00000'],
   ',': ['00000', '00000', '00000', '00000', '00110', '00100', '01000'],
+  '+': ['00000', '00100', '00100', '11111', '00100', '00100', '00000'],
+  '#': ['01010', '11111', '01010', '01010', '11111', '01010', '00000'],
+  '_': ['00000', '00000', '00000', '00000', '00000', '00000', '11111'],
 };
 
 function measurePixelTextCols(text) {
@@ -201,6 +205,14 @@ const SAMPLE_DATA = {
     { name: 'C++', color: LANG_COLORS['C++'] },
     { name: 'JavaScript', color: LANG_COLORS.JavaScript },
   ],
+  languageBytes: {
+    TypeScript: 450000,
+    Dart: 260000,
+    Python: 160000,
+    HTML: 50000,
+    JavaScript: 50000,
+    'C++': 30000,
+  },
   repos: [
     {
       name: 'AEGIS-Guardian',
@@ -1096,8 +1108,115 @@ async function resolveSelectedProjects({ config, repoNodes, fetchSingleRepo }) {
   return selected;
 }
 
+async function loadTechStackConfig() {
+  const defaults = {
+    groups: [
+      {
+        name: 'LANGUAGES',
+        items: [
+          { name: 'Dart', level: 'auto' },
+          { name: 'TypeScript', level: 'auto' },
+          { name: 'Python', level: 'auto' },
+          { name: 'C++', level: 'auto' },
+        ],
+      },
+    ],
+    colors: {},
+  };
+  try {
+    const raw = (await fs.readFile(TECHSTACK_CONFIG_PATH, 'utf8')).replace(/^\uFEFF/, '');
+    const parsed = JSON.parse(raw);
+    return {
+      groups: Array.isArray(parsed.groups) ? parsed.groups : defaults.groups,
+      colors: parsed.colors && typeof parsed.colors === 'object' ? parsed.colors : {},
+    };
+  } catch (err) {
+    console.warn(`[warn] Could not read techstack.config.json (${err.message}); using defaults.`);
+    return defaults;
+  }
+}
+
+function resolveTechStack({ config, languageByteMap }) {
+  let totalBytes = 0;
+  for (const bytes of languageByteMap.values()) {
+    totalBytes += bytes;
+  }
+
+  const pctExact = new Map();
+  const pctLower = new Map();
+  const shares = [];
+
+  for (const [name, bytes] of languageByteMap.entries()) {
+    const pct = totalBytes > 0 ? (bytes / totalBytes) * 100 : 0;
+    pctExact.set(name, pct);
+    pctLower.set(name.toLowerCase(), pct);
+    shares.push({ name, pct });
+  }
+  shares.sort((a, b) => b.pct - a.pct);
+
+  const shareSummary = shares.map((s) => `${s.name}=${s.pct.toFixed(1)}%`).join(', ');
+  console.log(`[techstack] language shares: ${shareSummary || 'none'}`);
+
+  const resolvedGroups = (config.groups || []).map((group) => {
+    const items = (group.items || []).map((item) => {
+      const name = String(item.name || '');
+      const color = config.colors?.[name] || LANG_COLORS[name] || '#8b949e';
+      let level = 1;
+      let source = 'config';
+      let pctUsed = null;
+
+      if (item.level === 'auto') {
+        source = 'auto';
+        const pct = pctExact.has(name)
+          ? pctExact.get(name)
+          : pctLower.has(name.toLowerCase())
+            ? pctLower.get(name.toLowerCase())
+            : null;
+        if (pct === null) {
+          console.warn(`[warn] TECHSTACK: language "${name}" not found in repo bytes; defaulting to level 1`);
+          level = 1;
+        } else {
+          pctUsed = pct;
+          if (pct > 30) level = 5;
+          else if (pct > 15) level = 4;
+          else if (pct > 8) level = 3;
+          else if (pct > 3) level = 2;
+          else level = 1;
+        }
+      } else {
+        const num = Number(item.level);
+        level = Number.isFinite(num) ? Math.min(5, Math.max(1, Math.round(num))) : 1;
+      }
+
+      return { name, level, color, source, pctUsed };
+    });
+
+    return {
+      name: String(group.name || ''),
+      items,
+    };
+  });
+
+  console.log('[techstack] resolved groups:');
+  for (const g of resolvedGroups) {
+    const itemStr = g.items
+      .map((it) =>
+        it.source === 'auto'
+          ? `${it.name}=${it.level} (auto${it.pctUsed !== null ? `, ${it.pctUsed.toFixed(1)}%` : ''})`
+          : `${it.name}=${it.level} (config)`
+      )
+      .join(', ');
+    console.log(`  - ${g.name}: ${itemStr}`);
+  }
+
+  return resolvedGroups;
+}
+
 async function fetchGitHubData() {
-  const projectsConfig = await loadProjectsConfig();
+  const [projectsConfig, techStackConfig] = await Promise.all([
+    loadProjectsConfig(),
+    loadTechStackConfig(),
+  ]);
 
   if (FORCE_SAMPLE) {
     console.log('USING SAMPLE DATA');
@@ -1113,9 +1232,15 @@ async function fetchGitHubData() {
       repoNodes: SAMPLE_DATA.repos,
       fetchSingleRepo: null,
     });
+    const sampleByteMap = new Map(Object.entries(SAMPLE_DATA.languageBytes));
+    const techStackGroups = resolveTechStack({
+      config: techStackConfig,
+      languageByteMap: sampleByteMap,
+    });
     const sampleResult = {
       ...SAMPLE_DATA,
       repos: selectedRepos,
+      techStackGroups,
       currentStreak: streaks.currentStreak,
       longestStreak: streaks.longestStreak,
       longestStart: streaks.longestStart,
@@ -1372,6 +1497,15 @@ async function fetchGitHubData() {
         color: langColor(name, info.color),
       }));
 
+    const languageByteMap = new Map();
+    for (const [name, info] of byteTotals.entries()) {
+      languageByteMap.set(name, info.bytes);
+    }
+    const techStackGroups = resolveTechStack({
+      config: techStackConfig,
+      languageByteMap,
+    });
+
     const cal = user.contributionsCollection?.contributionCalendar;
     const rawWeeks = cal?.weeks || [];
     const calendarWeeks = rawWeeks.slice(-52);
@@ -1400,6 +1534,7 @@ async function fetchGitHubData() {
       commits,
       topLanguages: topLanguages.length ? topLanguages : SAMPLE_DATA.topLanguages,
       repos: repos.length ? repos : SAMPLE_DATA.repos,
+      techStackGroups,
       calendarWeeks: calendarWeeks.length ? calendarWeeks : SAMPLE_DATA.calendarWeeks,
     };
     printVerificationTable(result);
@@ -2644,6 +2779,142 @@ function renderActivitySvg(data) {
 </svg>`;
 }
 
+function getTechMonogram(name = '') {
+  const map = {
+    Dart: 'DA',
+    TypeScript: 'TS',
+    Python: 'PY',
+    'C++': 'C++',
+    'C#': 'C#',
+    Flutter: 'FL',
+    React: 'RE',
+    FastAPI: 'FA',
+    MongoDB: 'MO',
+    Firebase: 'FI',
+    Docker: 'DO',
+    ESP32: 'ESP',
+    Arduino: 'AR',
+    JavaScript: 'JS',
+    HTML: 'HTM',
+    CSS: 'CSS',
+    'Next.js': 'NX',
+  };
+  if (map[name]) return map[name];
+  const cleaned = String(name).toUpperCase().replace(/[^A-Z0-9+#]/g, '');
+  return cleaned.slice(0, Math.min(3, Math.max(2, cleaned.length))) || 'TX';
+}
+
+function isBrightColor(hex) {
+  const [r, g, b] = hexToRgb(hex);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 170;
+}
+
+function renderTechStackSvg(groups = []) {
+  const width = 860;
+  const padX = 26;
+  const maxPerRow = 9;
+  const slotW = 72;
+  const slotH = 84;
+  const slotGap = 12;
+  const rowGap = 12;
+  const groupHeaderH = 18;
+  const groupGap = 18;
+
+  // Compute dynamic height from number of groups and wrapped rows
+  let curY = 54;
+  const layoutGroups = groups.map((g) => {
+    const items = g.items || [];
+    const numRows = Math.max(1, Math.ceil(items.length / maxPerRow));
+    const groupStartY = curY;
+    const rowsHeight = numRows * slotH + (numRows - 1) * rowGap;
+    curY += groupHeaderH + rowsHeight + groupGap;
+    return { name: g.name, items, y: groupStartY, numRows };
+  });
+  const height = Math.max(120, curY - groupGap + 22);
+
+  const flatTitleEntries = [];
+  const bodyParts = [];
+  let globalSlotIdx = 0;
+
+  for (const group of layoutGroups) {
+    bodyParts.push(
+      `<text x="${padX}" y="${group.y + 11}" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.1">${escapeXml(group.name.toUpperCase())}</text>`
+    );
+
+    const slotsStartY = group.y + groupHeaderH;
+    group.items.forEach((item, idx) => {
+      flatTitleEntries.push(`${item.name}=${item.level}`);
+      const rowIdx = Math.floor(idx / maxPerRow);
+      const colIdx = idx % maxPerRow;
+      const sx = padX + colIdx * (slotW + slotGap);
+      const sy = slotsStartY + rowIdx * (slotH + rowGap);
+
+      const bx = sx + 16; // 40x40 badge centered in 72px slot
+      const by = sy + 8;
+      const badgeBorder = shadeHex(item.color, -0.38);
+      const badgeHi = shadeHex(item.color, 0.28);
+      const monogram = getTechMonogram(item.name);
+      const monoCols = measurePixelTextCols(monogram);
+      const monoPx = monoCols <= 11 ? 2 : 1.7;
+      const monoY = by + Math.round((40 - 7 * monoPx) / 2);
+      const monoFill = isBrightColor(item.color) ? '#0d1117' : '#f0f6fc';
+
+      // Truncate long names so they never overflow the 72px slot
+      const displayName = truncate(item.name, 10);
+      const nameFontSize = displayName.length > 8 ? 9 : 10;
+
+      // 5-segment XP bar centered in 72px slot (5*9 + 4*2 = 53px)
+      const xpStartX = sx + 9.5;
+      const xpY = sy + 70;
+      const xpSegs = Array.from({ length: 5 }, (_, seg) => {
+        const segX = xpStartX + seg * 11;
+        if (seg < item.level) {
+          const begin = `${(seg * 0.2 + globalSlotIdx * 0.11).toFixed(2)}s`;
+          return `<rect x="${segX}" y="${xpY}" width="9" height="5" rx="1" fill="${escapeXml(item.color)}"><animate attributeName="opacity" values="0.72;1;0.72" dur="2.0s" begin="${begin}" repeatCount="indefinite"/></rect>`;
+        }
+        return `<rect x="${segX}" y="${xpY}" width="9" height="5" rx="1" fill="#161b22" stroke="#212a38" stroke-width="0.6"/>`;
+      }).join('');
+
+      // Level-5 top-right pixel sparkle
+      let sparkle = '';
+      if (item.level >= 5) {
+        const spX = bx + 31;
+        const spY = by + 3;
+        const spBegin = `${(globalSlotIdx * 0.37).toFixed(2)}s`;
+        sparkle = `<g shape-rendering="crispEdges" fill="#fffbeb">
+          <rect x="${spX + 2}" y="${spY}" width="2" height="6"/>
+          <rect x="${spX}" y="${spY + 2}" width="6" height="2"/>
+          <animate attributeName="opacity" values="0.2;1;0.2" dur="2.6s" begin="${spBegin}" repeatCount="indefinite"/>
+        </g>`;
+      }
+
+      bodyParts.push(`
+      <g>
+        <rect x="${sx}" y="${sy}" width="${slotW}" height="${slotH}" rx="8" fill="#0d131c" stroke="#1e2736" stroke-width="1.2"/>
+        <g shape-rendering="crispEdges">
+          <rect x="${bx}" y="${by}" width="40" height="40" rx="5" fill="${escapeXml(item.color)}" stroke="${badgeBorder}" stroke-width="2"/>
+          <rect x="${bx + 2}" y="${by + 2}" width="36" height="2" fill="${badgeHi}" opacity="0.55"/>
+          ${renderPixelText({ text: monogram, x: bx + 20, y: monoY, pixelSize: monoPx, fill: monoFill, align: 'center' })}
+          ${sparkle}
+        </g>
+        <text x="${sx + slotW / 2}" y="${sy + 62}" text-anchor="middle" fill="${COLORS.textSecondary}" font-family="${FONT_MONO}" font-size="${nameFontSize}">${escapeXml(displayName)}</text>
+        <g shape-rendering="crispEdges">${xpSegs}</g>
+      </g>`);
+
+      globalSlotIdx++;
+    });
+  }
+
+  const titleText = `techstack: ${flatTitleEntries.join(', ')}`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Tech Stack Inventory">
+  <title>${escapeXml(titleText)}</title>
+  <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${COLORS.bgCard}" stroke="${COLORS.border}" stroke-width="1.5"/>
+  <text x="26" y="32" fill="${COLORS.green}" font-family="${FONT_MONO}" font-size="11.5" font-weight="700" letter-spacing="1.4">&gt; TECH STACK</text>
+  ${bodyParts.join('')}
+</svg>`;
+}
+
 function buildProjectsTableHtml(repos) {
   const rows = [];
   for (let i = 0; i < repos.length; i += 2) {
@@ -2704,6 +2975,43 @@ async function updateReadmeProjectsTable(repos) {
   }
 }
 
+async function updateReadmeTechStack() {
+  const startMarker = '<!-- TECHSTACK:START -->';
+  const endMarker = '<!-- TECHSTACK:END -->';
+  const block = `${startMarker}\n<img src="./assets/techstack.svg" width="100%" alt="Tech stack">\n${endMarker}`;
+
+  let readme = await fs.readFile(README_PATH, 'utf8');
+  const eol = readme.includes('\r\n') ? '\r\n' : '\n';
+  const normalizedBlock = block.replace(/\n/g, eol);
+
+  const startIdx = readme.indexOf(startMarker);
+  const endIdx = readme.indexOf(endMarker);
+
+  if (startIdx !== -1 && endIdx !== -1 && endIdx >= startIdx) {
+    const updated =
+      readme.slice(0, startIdx) + normalizedBlock + readme.slice(endIdx + endMarker.length);
+    if (updated !== readme) {
+      await fs.writeFile(README_PATH, updated, 'utf8');
+      console.log('[ok] Updated README.md techstack block.');
+    }
+    return;
+  }
+
+  const projectsEnd = '<!-- PROJECTS:END -->';
+  const pIdx = readme.indexOf(projectsEnd);
+  if (pIdx !== -1) {
+    const insertAt = pIdx + projectsEnd.length;
+    const updated =
+      readme.slice(0, insertAt) + eol + eol + normalizedBlock + readme.slice(insertAt);
+    await fs.writeFile(README_PATH, updated, 'utf8');
+    console.log('[ok] Inserted TECHSTACK markers into README.md.');
+  } else {
+    const updated = readme.trimEnd() + eol + eol + normalizedBlock + eol;
+    await fs.writeFile(README_PATH, updated, 'utf8');
+    console.log('[ok] Appended TECHSTACK markers to README.md.');
+  }
+}
+
 async function main() {
   await fs.mkdir(ASSETS_DIR, { recursive: true });
   const data = await fetchGitHubData();
@@ -2713,6 +3021,7 @@ async function main() {
     'about.svg': renderAboutSvg(data),
     'stats.svg': renderStatsSvg(data),
     'projects-heading.svg': renderProjectsHeadingSvg(),
+    'techstack.svg': renderTechStackSvg(data.techStackGroups),
     'activity.svg': renderActivitySvg(data),
   };
 
@@ -2737,6 +3046,7 @@ async function main() {
   }
 
   await updateReadmeProjectsTable(data.repos);
+  await updateReadmeTechStack();
 }
 
 main().catch((err) => {

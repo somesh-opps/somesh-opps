@@ -47,6 +47,10 @@
 </table>
 <!-- PROJECTS:END -->
 
+<!-- TECHSTACK:START -->
+<img src="./assets/techstack.svg" width="100%" alt="Tech stack">
+<!-- TECHSTACK:END -->
+
 <p align="center">
   <img src="./assets/activity.svg" width="100%" alt="26-Week GitHub Activity" />
 </p>
