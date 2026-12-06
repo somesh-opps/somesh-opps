@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 194" width="860" height="194" role="img" aria-label="Liner Notes for Somesh Kumar Sahoo">
+  
+  <defs>
+    <clipPath id="ln-card-clip">
+      <rect x="1" y="1" width="858" height="192" rx="10" />
+    </clipPath>
+    <linearGradient id="ln-header-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2f74c0" />
+      <stop offset="100%" stop-color="#1f4e8c" />
+    </linearGradient>
+    <filter id="ln-inner-shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.18" />
+    </filter>
+  </defs>
+  <rect x="1" y="1" width="858" height="192" rx="10" fill="#f0e9d8" stroke="#c8bfa8" stroke-width="1.5" />
+  <g clip-path="url(#ln-card-clip)">
+    <rect x="1" y="1" width="858" height="32" fill="url(#ln-header-grad)" />
+    <line x1="1" y1="33" x2="859" y2="33" stroke="#1f4e8c" stroke-width="1" />
+    <text x="20" y="21" fill="#ffffff" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="11" font-weight="700" letter-spacing="1.8">LINER NOTES</text>
+    <!-- Subtle inner highlight -->
+    <rect x="1.5" y="33.5" width="857" height="159" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1" />
+  </g>
+  <defs>
+    <clipPath id="ln-avatar-clip">
+      <circle cx="766" cy="112" r="46" />
+    </clipPath>
+  </defs>
+
+  <!-- Large Bold Name -->
+  <text x="26" y="74" fill="#181c22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="700">Somesh Kumar Sahoo</text>
+
+  <!-- Two-line Bio -->
+  <text x="26" y="102" fill="#2d333b" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400">Flutter &amp; Full-Stack Developer | IoT &amp; Embedded Systems | Cloud &amp;</text>
+  <text x="26" y="123" fill="#2d333b" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400">Edge AI | React • FastAPI • MongoDB</text>
+
+  <!-- Divider & Footer Line -->
+  <line x1="26" y1="143" x2="684" y2="143" stroke="#ddd5c0" stroke-width="1.2" />
+  <text x="26" y="166" fill="#4b5563" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500">India · University of Engineering a… · 8 followers · 13 repositories</text>
+
+  <!-- Circular Avatar on Right with Blue Border -->
+  <circle cx="766" cy="112" r="50" fill="#ddd5c0" stroke="#2f74c0" stroke-width="3.5" />
+  <image href="data:image/png;base64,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" x="720" y="66" width="92" height="92" clip-path="url(#ln-avatar-clip)" preserveAspectRatio="xMidYMid slice" />
+</svg>

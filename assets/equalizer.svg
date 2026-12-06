@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 220" width="860" height="220" role="img" aria-label="26 Week Equalizer and Streaks">
+  
+  <defs>
+    <clipPath id="eq-card-clip">
+      <rect x="1" y="1" width="858" height="218" rx="10" />
+    </clipPath>
+    <linearGradient id="eq-header-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2f74c0" />
+      <stop offset="100%" stop-color="#1f4e8c" />
+    </linearGradient>
+    <filter id="eq-inner-shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.18" />
+    </filter>
+  </defs>
+  <rect x="1" y="1" width="858" height="218" rx="10" fill="#f0e9d8" stroke="#c8bfa8" stroke-width="1.5" />
+  <g clip-path="url(#eq-card-clip)">
+    <rect x="1" y="1" width="858" height="32" fill="url(#eq-header-grad)" />
+    <line x1="1" y1="33" x2="859" y2="33" stroke="#1f4e8c" stroke-width="1" />
+    <text x="20" y="21" fill="#ffffff" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="11" font-weight="700" letter-spacing="1.8">EQUALIZER • 26 WEEKS</text>
+    <!-- Subtle inner highlight -->
+    <rect x="1.5" y="33.5" width="857" height="185" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1" />
+  </g>
+
+  <!-- Left: 26-bar weekly contribution chart -->
+  <line x1="28" y1="149.0" x2="542" y2="149.0" stroke="#e3dac5" stroke-width="1" /><line x1="28" y1="122.0" x2="542" y2="122.0" stroke="#e3dac5" stroke-width="1" /><line x1="28" y1="95.0" x2="542" y2="95.0" stroke="#e3dac5" stroke-width="1" /><line x1="28" y1="68.0" x2="542" y2="68.0" stroke="#e3dac5" stroke-width="1" />
+  <rect x="28" y="166" width="14" height="10" rx="2.5" fill="#8fb8e8"><animate attributeName="opacity" values="0.86;1;0.86" dur="2.60s" begin="0.00s" repeatCount="indefinite" /></rect><rect x="48" y="153" width="14" height="23" rx="2.5" fill="#8fb8e8"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.00s" begin="0.20s" repeatCount="indefinite" /></rect><rect x="68" y="122" width="14" height="54" rx="2.5" fill="#2f74c0"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.40s" begin="0.40s" repeatCount="indefinite" /></rect><rect x="88" y="91" width="14" height="85" rx="2.5" fill="#1f4e8c"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.80s" begin="0.60s" repeatCount="indefinite" /></rect><rect x="108" y="130" width="14" height="46" rx="2.5" fill="#2f74c0"><animate attributeName="opacity" values="0.86;1;0.86" dur="2.60s" begin="0.80s" repeatCount="indefinite" /></rect><rect x="128" y="161" width="14" height="15" rx="2.5" fill="#8fb8e8"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.00s" begin="1.00s" repeatCount="indefinite" /></rect><rect x="148" y="171" width="14" height="5" rx="2.5" fill="#ddd5c0"></rect><rect x="168" y="145" width="14" height="31" rx="2.5" fill="#8fb8e8"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.80s" begin="0.20s" repeatCount="indefinite" /></rect><rect x="188" y="107" width="14" height="69" rx="2.5" fill="#2f74c0"><animate attributeName="opacity" values="0.86;1;0.86" dur="2.60s" begin="0.40s" repeatCount="indefinite" /></rect><rect x="208" y="76" width="14" height="100" rx="2.5" fill="#1f4e8c"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.00s" begin="0.60s" repeatCount="indefinite" /></rect><rect x="228" y="114" width="14" height="62" rx="2.5" fill="#2f74c0"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.40s" begin="0.80s" repeatCount="indefinite" /></rect><rect x="248" y="153" width="14" height="23" rx="2.5" fill="#8fb8e8"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.80s" begin="1.00s" repeatCount="indefinite" /></rect><rect x="268" y="166" width="14" height="10" rx="2.5" fill="#8fb8e8"><animate attributeName="opacity" values="0.86;1;0.86" dur="2.60s" begin="0.00s" repeatCount="indefinite" /></rect><rect x="288" y="171" width="14" height="5" rx="2.5" fill="#ddd5c0"></rect><rect x="308" y="137" width="14" height="39" rx="2.5" fill="#8fb8e8"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.40s" begin="0.40s" repeatCount="indefinite" /></rect><rect x="328" y="99" width="14" height="77" rx="2.5" fill="#2f74c0"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.80s" begin="0.60s" repeatCount="indefinite" /></rect><rect x="348" y="68" width="14" height="108" rx="2.5" fill="#1f4e8c"><animate attributeName="opacity" values="0.86;1;0.86" dur="2.60s" begin="0.80s" repeatCount="indefinite" /></rect><rect x="368" y="122" width="14" height="54" rx="2.5" fill="#2f74c0"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.00s" begin="1.00s" repeatCount="indefinite" /></rect><rect x="388" y="145" width="14" height="31" rx="2.5" fill="#8fb8e8"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.40s" begin="0.00s" repeatCount="indefinite" /></rect><rect x="408" y="161" width="14" height="15" rx="2.5" fill="#8fb8e8"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.80s" begin="0.20s" repeatCount="indefinite" /></rect><rect x="428" y="130" width="14" height="46" rx="2.5" fill="#2f74c0"><animate attributeName="opacity" values="0.86;1;0.86" dur="2.60s" begin="0.40s" repeatCount="indefinite" /></rect><rect x="448" y="83" width="14" height="93" rx="2.5" fill="#1f4e8c"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.00s" begin="0.60s" repeatCount="indefinite" /></rect><rect x="468" y="114" width="14" height="62" rx="2.5" fill="#2f74c0"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.40s" begin="0.80s" repeatCount="indefinite" /></rect><rect x="488" y="137" width="14" height="39" rx="2.5" fill="#8fb8e8"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.80s" begin="1.00s" repeatCount="indefinite" /></rect><rect x="508" y="145" width="14" height="31" rx="2.5" fill="#8fb8e8"><animate attributeName="opacity" values="0.86;1;0.86" dur="2.60s" begin="0.00s" repeatCount="indefinite" /></rect><rect x="528" y="161" width="14" height="15" rx="2.5" fill="#8fb8e8"><animate attributeName="opacity" values="0.86;1;0.86" dur="3.00s" begin="0.20s" repeatCount="indefinite" /></rect>
+  <line x1="28" y1="178" x2="542" y2="178" stroke="#c8bfa8" stroke-width="1.2" />
+  <text x="28" y="197" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10">26 weeks ago</text>
+  <text x="542" y="197" text-anchor="end" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10">this week</text>
+
+  <!-- Vertical divider -->
+  <line x1="572" y1="50" x2="572" y2="198" stroke="#ddd5c0" stroke-width="1.5" />
+
+  <!-- Right: Three stats -->
+  <g>
+    <text x="598" y="68" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.5" font-weight="700" letter-spacing="1.2">ON REPEAT</text>
+    <text x="598" y="90" fill="#181c22" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="700">0 days</text>
+    <line x1="598" y1="102" x2="834" y2="102" stroke="#ddd5c0" stroke-width="1" />
+
+    <text x="598" y="121" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.5" font-weight="700" letter-spacing="1.2">LONGEST PLAY</text>
+    <text x="598" y="143" fill="#1f4e8c" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="700">6 days</text>
+    <line x1="598" y1="155" x2="834" y2="155" stroke="#ddd5c0" stroke-width="1" />
+
+    <text x="598" y="174" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.5" font-weight="700" letter-spacing="1.2">PLAYS THIS YEAR</text>
+    <text x="598" y="196" fill="#2f74c0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="700">190</text>
+  </g>
+</svg>
