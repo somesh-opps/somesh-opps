@@ -1665,6 +1665,293 @@ function renderProjectCardSvg(repo, index) {
 </svg>`;
 }
 
+const STEP_SECONDS = 0.12;
+const END_PAUSE_SECONDS = 2.0;
+
+/**
+ * Finds shortest orthogonal path inside [0..cols-1] x [0..rows-1] from head to target
+ * (or any free cell on col === cols - 1 when target.anyExitCol is true),
+ * treating all occupied snake cells (including tail) as blocked.
+ * Ties broken by fewer turns, then right-first direction preference.
+ */
+function findBfsGridPath({ cols, rows, snake, initDir, target, extraBlocked = new Set() }) {
+  // Priority order: 0=Right, 1=Down, 2=Up, 3=Left
+  const DIRS = [
+    [1, 0],
+    [0, 1],
+    [0, -1],
+    [-1, 0],
+  ];
+
+  const blocked = new Set(extraBlocked);
+  for (const [sc, sr] of snake) {
+    if (sc >= 0 && sc < cols && sr >= 0 && sr < rows) {
+      blocked.add(`${sc},${sr}`);
+    }
+  }
+
+  const [headC, headR] = snake[0];
+  const isGoal = (c, r) =>
+    target.anyExitCol ? c === cols - 1 : c === target.col && r === target.row;
+
+  if (headC >= 0 && headC < cols && isGoal(headC, headR)) {
+    return [];
+  }
+
+  // State space: cols * rows * 4 = 1456 states -> simple deterministic bucketed queue
+  const totalStates = cols * rows * 4;
+  const bestCost = new Float64Array(totalStates).fill(Infinity);
+  const parentState = new Int32Array(totalStates).fill(-1);
+  const stateCol = new Int16Array(totalStates);
+  const stateRow = new Int16Array(totalStates);
+  const stateDir = new Int8Array(totalStates);
+
+  const stateId = (c, r, d) => (c * rows + r) * 4 + d;
+  const queue = [];
+
+  // Seed 1-step moves from head (if head is at col -1, only (0, headR) is valid entry)
+  for (let d = 0; d < 4; d++) {
+    const nc = headC + DIRS[d][0];
+    const nr = headR + DIRS[d][1];
+    if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+    if (headC < 0 && nc !== 0) continue;
+    if (blocked.has(`${nc},${nr}`)) continue;
+
+    const turns = d === initDir ? 0 : 1;
+    const cost = 1 * 1e6 + turns * 100 + d;
+    const id = stateId(nc, nr, d);
+    if (cost < bestCost[id]) {
+      bestCost[id] = cost;
+      parentState[id] = -1;
+      stateCol[id] = nc;
+      stateRow[id] = nr;
+      stateDir[id] = d;
+      queue.push({ id, cost });
+    }
+  }
+
+  let goalId = -1;
+  let goalCost = Infinity;
+
+  while (queue.length > 0) {
+    // Pop lowest-cost entry (N <= 1456 so linear min extraction is <0.05ms and deterministic)
+    let minIdx = 0;
+    for (let i = 1; i < queue.length; i++) {
+      if (queue[i].cost < queue[minIdx].cost) minIdx = i;
+    }
+    const cur = queue[minIdx];
+    queue[minIdx] = queue[queue.length - 1];
+    queue.pop();
+
+    if (cur.cost > bestCost[cur.id]) continue;
+    if (cur.cost >= goalCost) break;
+
+    const c = stateCol[cur.id];
+    const r = stateRow[cur.id];
+    const d = stateDir[cur.id];
+    const dist = Math.floor(cur.cost / 1e6);
+    const turns = Math.floor((cur.cost % 1e6) / 100);
+
+    if (isGoal(c, r)) {
+      goalId = cur.id;
+      goalCost = cur.cost;
+      break;
+    }
+
+    for (let nd = 0; nd < 4; nd++) {
+      const nc = c + DIRS[nd][0];
+      const nr = r + DIRS[nd][1];
+      if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+      if (blocked.has(`${nc},${nr}`)) continue;
+
+      const nTurns = turns + (nd === d ? 0 : 1);
+      const nCost = (dist + 1) * 1e6 + nTurns * 100 + nd;
+      const nid = stateId(nc, nr, nd);
+      if (nCost < bestCost[nid]) {
+        bestCost[nid] = nCost;
+        parentState[nid] = cur.id;
+        stateCol[nid] = nc;
+        stateRow[nid] = nr;
+        stateDir[nid] = nd;
+        queue.push({ id: nid, cost: nCost });
+      }
+    }
+  }
+
+  if (goalId === -1) return null;
+
+  const path = [];
+  let trace = goalId;
+  while (trace !== -1) {
+    path.push([stateCol[trace], stateRow[trace]]);
+    trace = parentState[trace];
+  }
+  path.reverse();
+  return path;
+}
+
+function simulateWalk(snake, steps, growOnLast) {
+  let s = snake.map((p) => [p[0], p[1]]);
+  for (let i = 0; i < steps.length; i++) {
+    const isMeal = growOnLast && i === steps.length - 1;
+    if (isMeal) {
+      s = [steps[i], ...s];
+    } else {
+      s = [steps[i], ...s.slice(0, -1)];
+    }
+  }
+  return s;
+}
+
+function isPostEatSafe(cols, rows, newSnake) {
+  const blocked = new Set();
+  for (const [sc, sr] of newSnake) {
+    if (sc >= 0 && sc < cols && sr >= 0 && sr < rows) {
+      blocked.add(`${sc},${sr}`);
+    }
+  }
+
+  const DIRS = [
+    [1, 0],
+    [0, 1],
+    [0, -1],
+    [-1, 0],
+  ];
+
+  const [headC, headR] = newSnake[0];
+  const tail = newSnake[newSnake.length - 1];
+  const tail2 = newSnake[newSnake.length - 2] || tail;
+
+  const visited = new Set();
+  const q = [];
+
+  for (const [dc, dr] of DIRS) {
+    const nc = headC + dc;
+    const nr = headR + dr;
+    if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+    const key = `${nc},${nr}`;
+    if (blocked.has(key) || visited.has(key)) continue;
+    visited.add(key);
+    q.push([nc, nr]);
+  }
+
+  let tailAdjacent = false;
+  let exitColReachable = false;
+  let headIdx = 0;
+
+  while (headIdx < q.length) {
+    const [c, r] = q[headIdx++];
+    if (c === cols - 1) exitColReachable = true;
+
+    for (const [dc, dr] of DIRS) {
+      const nc = c + dc;
+      const nr = r + dr;
+      if (
+        (nc === tail[0] && nr === tail[1]) ||
+        (nc === tail2[0] && nr === tail2[1])
+      ) {
+        tailAdjacent = true;
+      }
+      if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+      const key = `${nc},${nr}`;
+      if (blocked.has(key) || visited.has(key)) continue;
+      visited.add(key);
+      q.push([nc, nr]);
+    }
+  }
+
+  const freeReachable = visited.size;
+  if (freeReachable === 0) return false;
+  if (freeReachable < newSnake.length && !tailAdjacent) return false;
+  return exitColReachable || tailAdjacent || freeReachable >= newSnake.length;
+}
+
+function findSafePathToFood({ cols, rows, snake, initDir, food }) {
+  const target = { col: food.col, row: food.row };
+  const primary = findBfsGridPath({ cols, rows, snake, initDir, target });
+  if (!primary || primary.length === 0) return null;
+
+  if (isPostEatSafe(cols, rows, simulateWalk(snake, primary, true))) {
+    return primary;
+  }
+
+  // Try alternate BFS paths that go around the other side by banning key cells on primary
+  const banCandidates = [];
+  for (let i = primary.length - 2; i >= 0 && banCandidates.length < 10; i--) {
+    banCandidates.push(`${primary[i][0]},${primary[i][1]}`);
+  }
+  const DIRS = [
+    [1, 0],
+    [0, 1],
+    [0, -1],
+    [-1, 0],
+  ];
+  for (const [dc, dr] of DIRS) {
+    const nc = food.col + dc;
+    const nr = food.row + dr;
+    if (nc >= 0 && nc < cols && nr >= 0 && nr < rows) {
+      const key = `${nc},${nr}`;
+      if (!banCandidates.includes(key)) banCandidates.push(key);
+    }
+  }
+
+  for (const banKey of banCandidates) {
+    const alt = findBfsGridPath({
+      cols,
+      rows,
+      snake,
+      initDir,
+      target,
+      extraBlocked: new Set([banKey]),
+    });
+    if (alt && alt.length > 0 && isPostEatSafe(cols, rows, simulateWalk(snake, alt, true))) {
+      return alt;
+    }
+  }
+
+  return null;
+}
+
+function verifySimulationNoSelfCollision(pathCells, mealSteps) {
+  let body = [pathCells[2], pathCells[1], pathCells[0]];
+  const mealSet = new Set(mealSteps);
+
+  for (let step = 3; step < pathCells.length; step++) {
+    const prevHead = body[0];
+    const nextHead = pathCells[step];
+    const manhattan = Math.abs(nextHead[0] - prevHead[0]) + Math.abs(nextHead[1] - prevHead[1]);
+    if (manhattan !== 1) {
+      console.error(`SELF-COLLISION at step ${step}: non-orthogonal jump from (${prevHead}) to (${nextHead})`);
+      process.exit(1);
+    }
+
+    for (const [bc, br] of body) {
+      if (bc === nextHead[0] && br === nextHead[1]) {
+        console.error(`SELF-COLLISION at step ${step}`);
+        process.exit(1);
+      }
+    }
+
+    if (mealSet.has(step)) {
+      body = [nextHead, ...body];
+    } else {
+      body = [nextHead, ...body.slice(0, -1)];
+    }
+
+    // Assert body equals last L cells of simulated path at every step
+    const expectedTailStart = step - body.length + 1;
+    for (let k = 0; k < body.length; k++) {
+      const [ec, er] = pathCells[expectedTailStart + k];
+      if (body[body.length - 1 - k][0] !== ec || body[body.length - 1 - k][1] !== er) {
+        console.error(`SELF-COLLISION at step ${step}: body/path desync`);
+        process.exit(1);
+      }
+    }
+  }
+
+  console.log('self-collision check: PASSED');
+}
+
 function renderActivitySvg(data) {
   const width = 860;
   const height = 230;
@@ -1741,92 +2028,147 @@ function renderActivitySvg(data) {
     return a.col - b.col || a.row - b.row;
   });
 
-  // Build orthogonal cell-center path avoiding 180-degree neck reversals
+  // Initialize snake just outside left edge, 3 cells long, heading right toward first food
+  const startRow = foods.length ? foods[0].row : 3;
+  const pathCells = [
+    [-3, startRow],
+    [-2, startRow],
+    [-1, startRow],
+  ];
+  let snake = [
+    [-1, startRow],
+    [-2, startRow],
+    [-3, startRow],
+  ];
+  let curDir = 0; // Right
+
+  const directionFrom = (from, to) => {
+    const dc = to[0] - from[0];
+    const dr = to[1] - from[1];
+    if (dc === 1 && dr === 0) return 0;
+    if (dc === 0 && dr === 1) return 1;
+    if (dc === 0 && dr === -1) return 2;
+    return 3;
+  };
+
+  const eatenFoods = [];
+  const mealSteps = [];
+  let pending = [...foods];
+  let deferred = [];
+  let deferredEvents = 0;
+  let boxedIn = false;
+
+  while (pending.length > 0) {
+    let mealsThisPass = 0;
+    for (let i = 0; i < pending.length; i++) {
+      const food = pending[i];
+      const safePath = findSafePathToFood({ cols, rows, snake, initDir: curDir, food });
+      if (safePath && safePath.length > 0) {
+        const lastPrev = safePath.length >= 2 ? safePath[safePath.length - 2] : snake[0];
+        curDir = directionFrom(lastPrev, safePath[safePath.length - 1]);
+        for (const p of safePath) pathCells.push(p);
+        snake = simulateWalk(snake, safePath, true);
+        eatenFoods.push(food);
+        mealSteps.push(pathCells.length - 1);
+        mealsThisPass++;
+      } else {
+        deferred.push(food);
+        deferredEvents++;
+        console.log(`DEFERRED: ${food.date} count ${food.count}`);
+      }
+    }
+
+    if (deferred.length === 0) break;
+    if (mealsThisPass === 0) {
+      boxedIn = true;
+      console.warn(`SNAKE BOXED IN after ${eatenFoods.length} meals`);
+      break;
+    }
+    pending = deferred;
+    deferred = [];
+  }
+
+  // Exit safely to column 51 without hitting the body, then slide out past the right edge
+  let exitPath = findBfsGridPath({
+    cols,
+    rows,
+    snake,
+    initDir: curDir,
+    target: { anyExitCol: true },
+  });
+
+  // Fallback tail-chasing safety steps if col 51 was temporarily blocked by the snake's own body
+  let guard = 0;
+  while (!exitPath && guard < 120) {
+    guard++;
+    const tail = snake[snake.length - 1];
+    const stepTowardTail = findBfsGridPath({
+      cols,
+      rows,
+      snake,
+      initDir: curDir,
+      target: { col: tail[0], row: tail[1] },
+    });
+    const DIRS = [
+      [1, 0],
+      [0, 1],
+      [0, -1],
+      [-1, 0],
+    ];
+    let moved = false;
+    const blocked = new Set(snake.map(([sc, sr]) => `${sc},${sr}`));
+    for (let d = 0; d < 4; d++) {
+      const nc = snake[0][0] + DIRS[d][0];
+      const nr = snake[0][1] + DIRS[d][1];
+      if (nc >= 0 && nc < cols && nr >= 0 && nr < rows && !blocked.has(`${nc},${nr}`)) {
+        pathCells.push([nc, nr]);
+        snake = simulateWalk(snake, [[nc, nr]], false);
+        curDir = d;
+        moved = true;
+        break;
+      }
+    }
+    if (!moved && !stepTowardTail) break;
+    exitPath = findBfsGridPath({
+      cols,
+      rows,
+      snake,
+      initDir: curDir,
+      target: { anyExitCol: true },
+    });
+  }
+
+  if (exitPath && exitPath.length > 0) {
+    for (const p of exitPath) pathCells.push(p);
+    snake = simulateWalk(snake, exitPath, false);
+  }
+
+  // Advance straight right outside the grid until the entire grown snake clears col 51
+  const maxLen = snake.length;
+  const exitRow = snake[0][1];
+  const exitEndCol = cols + maxLen + 1;
+  let exitC = snake[0][0];
+  while (exitC < exitEndCol) {
+    exitC++;
+    pathCells.push([exitC, exitRow]);
+  }
+
+  // Verify self-collision invariance across the full simulated path
+  verifySimulationNoSelfCollision(pathCells, mealSteps);
+
+  const totalSteps = pathCells.length - 1;
+  const moveDur = Number((totalSteps * STEP_SECONDS).toFixed(2));
+  const loopDur = Number((moveDur + END_PAUSE_SECONDS).toFixed(2));
+  const moveFrac = moveDur / loopDur;
+
+  console.log(
+    `[snake] totalSteps=${totalSteps} | totalMeals=${eatenFoods.length} | deferredFoods=${deferredEvents} | boxedIn=${boxedIn} | loopDuration=${loopDur}s`
+  );
+
   const cx = (col) => gridX + col * step + cell / 2;
   const cy = (row) => gridY + row * step + cell / 2;
 
-  const startRow = foods.length ? foods[0].row : 3;
-  const pathCells = [];
-  for (let c = -3; c <= -1; c++) {
-    pathCells.push([c, startRow]);
-  }
-
-  let curC = -1;
-  let curR = startRow;
-  let prevDc = 1;
-  let prevDr = 0;
-
-  const pushStep = (nc, nr) => {
-    prevDc = nc - curC;
-    prevDr = nr - curR;
-    curC = nc;
-    curR = nr;
-    pathCells.push([curC, curR]);
-  };
-
-  const moveAxis = (targetC, targetR) => {
-    while (curC !== targetC) {
-      pushStep(curC + (targetC > curC ? 1 : -1), curR);
-    }
-    while (curR !== targetR) {
-      pushStep(curC, curR + (targetR > curR ? 1 : -1));
-    }
-  };
-
-  const moveAxisVertFirst = (targetC, targetR) => {
-    while (curR !== targetR) {
-      pushStep(curC, curR + (targetR > curR ? 1 : -1));
-    }
-    while (curC !== targetC) {
-      pushStep(curC + (targetC > curC ? 1 : -1), curR);
-    }
-  };
-
-  const mealSteps = [];
-  for (const food of foods) {
-    const dc = Math.sign(food.col - curC);
-    const dr = Math.sign(food.row - curR);
-
-    if (dc !== 0 && dr !== 0) {
-      // Pick non-reversing axis first
-      if (dc === -prevDc && prevDc !== 0) {
-        moveAxisVertFirst(food.col, food.row);
-      } else {
-        moveAxis(food.col, food.row);
-      }
-    } else if (dc !== 0 && dc === -prevDc && curC >= 0) {
-      // Collinear horizontal reversal: sidestep 1 cell vertically first
-      const sideR = curR + 1 < rows ? curR + 1 : curR - 1;
-      pushStep(curC, sideR);
-      moveAxis(food.col, food.row);
-    } else if (dr !== 0 && dr === -prevDr && curC >= 0) {
-      // Collinear vertical reversal: sidestep 1 cell horizontally first
-      const sideC = curC + 1 < cols ? curC + 1 : curC - 1;
-      pushStep(sideC, curR);
-      moveAxisVertFirst(food.col, food.row);
-    } else {
-      moveAxis(food.col, food.row);
-    }
-
-    mealSteps.push(pathCells.length - 1);
-  }
-
-  // Exit straight out to the right so the entire grown snake clears the playfield before the 1.5s pause
-  const maxLen = 3 + foods.length;
-  const exitEndCol = Math.max(cols + 3, cols + maxLen + 1);
-  while (curC < exitEndCol) {
-    pushStep(curC + 1, curR);
-  }
-
-  const totalSteps = pathCells.length - 1;
-  const pauseDur = 1.5;
-  const rawMoveDur = totalSteps * 0.04;
-  const moveDur = Math.min(58.5, Math.max(18.5, Number(rawMoveDur.toFixed(2))));
-  const loopDur = Number((moveDur + pauseDur).toFixed(2));
-  const moveFrac = Number((moveDur / loopDur).toFixed(6));
-  const stepDur = moveDur / totalSteps;
-
-  // Compact orthogonal SVG path string (relative h/v runs keep activity.svg tiny)
+  // Compact relative SVG path string
   const pathParts = [`M${cx(pathCells[0][0])},${cy(pathCells[0][1])}`];
   let idxP = 1;
   while (idxP < pathCells.length) {
@@ -1846,13 +2188,13 @@ function renderActivitySvg(data) {
   }
   const pathStr = pathParts.join('');
 
-  // Map food cells to their exact eat step
+  // Map eaten food cells to their exact meal step
   const eatStepMap = new Map();
-  foods.forEach((f, i) => {
+  eatenFoods.forEach((f, i) => {
     eatStepMap.set(`${f.col},${f.row}`, mealSteps[i]);
   });
 
-  // Render 52x7 grid cells (level-0 cells never animate)
+  // Render 52x7 grid cells (level-0 and unreached cells never animate)
   const cellMarkup = [];
   for (let c = 0; c < cols; c++) {
     for (let r = 0; r < rows; r++) {
@@ -1868,10 +2210,16 @@ function renderActivitySvg(data) {
       } else {
         const colColor = levelColors[lvl];
         const eatStep = eatStepMap.get(`${c},${r}`);
-        const t = ((eatStep / totalSteps) * moveFrac).toFixed(5);
-        cellMarkup.push(
-          `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2" fill="${colColor}"><animate attributeName="fill" calcMode="discrete" dur="${loopDur}s" repeatCount="indefinite" values="${colColor};${levelColors[0]};${levelColors[0]}" keyTimes="0;${t};1"/></rect>`
-        );
+        if (eatStep === undefined) {
+          cellMarkup.push(
+            `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2" fill="${colColor}"/>`
+          );
+        } else {
+          const t = ((eatStep / totalSteps) * moveFrac).toFixed(5);
+          cellMarkup.push(
+            `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="2" fill="${colColor}"><animate attributeName="fill" calcMode="discrete" dur="${loopDur}s" repeatCount="indefinite" values="${colColor};${levelColors[0]};${levelColors[0]}" keyTimes="0;${t};1"/></rect>`
+          );
+        }
       }
     }
   }
@@ -1881,9 +2229,9 @@ function renderActivitySvg(data) {
   const snakeMarkup = [];
   const moveFracStr = moveFrac.toFixed(5);
   for (let k = maxLen - 1; k >= 0; k--) {
-    const begin = k === 0 ? '0s' : `-${(loopDur - k * stepDur).toFixed(3)}s`;
+    const begin = k === 0 ? '0s' : `-${(loopDur - k * STEP_SECONDS).toFixed(3)}s`;
     const isHead = k === 0;
-    const isTail = k === maxLen - 1 || (foods.length === 0 && k === 2);
+    const isTail = k === maxLen - 1 || (eatenFoods.length === 0 && k === 2);
     const fill = isHead ? '#39d353' : isTail ? '#006d32' : '#26a641';
     const eyes = isHead
       ? `<rect x="6" y="2" width="2" height="2" fill="#0d1117"/><rect x="6" y="6" width="2" height="2" fill="#0d1117"/>`
