@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 const ASSETS_DIR = path.join(ROOT_DIR, 'assets');
+const PROFILE_IMAGE_PATH = path.join(ROOT_DIR, 'profileimage.jpeg');
+const MAX_AVATAR_BYTES = 150 * 1024;
 
 const USERNAME = process.env.GITHUB_USERNAME || 'somesh-opps';
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
@@ -299,16 +301,26 @@ function generateFallbackAvatarPngDataUri() {
   return `data:image/png;base64,${png.toString('base64')}`;
 }
 
-async function fetchAvatarDataUri(avatarUrl) {
-  if (!avatarUrl) return generateFallbackAvatarPngDataUri();
+async function loadAvatarDataUri() {
   try {
-    const res = await fetch(avatarUrl);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const mime = (res.headers.get('content-type') || 'image/png').split(';')[0];
-    const buf = Buffer.from(await res.arrayBuffer());
-    return `data:${mime};base64,${buf.toString('base64')}`;
+    let buf = await fs.readFile(PROFILE_IMAGE_PATH);
+    if (buf.length > MAX_AVATAR_BYTES) {
+      try {
+        const { default: sharp } = await import('sharp');
+        buf = await sharp(buf)
+          .resize(256, 256, { fit: 'cover', position: 'centre' })
+          .jpeg({ quality: 84 })
+          .toBuffer();
+      } catch (resizeErr) {
+        console.warn(
+          `[warn] profileimage.jpeg is ${(buf.length / 1024).toFixed(1)} KB (> 150 KB) and sharp is unavailable (${resizeErr.message}); embedding original image.`
+        );
+      }
+    }
+    console.log(`[ok] Loaded local avatar (${(buf.length / 1024).toFixed(1)} KB) from profileimage.jpeg.`);
+    return `data:image/jpeg;base64,${buf.toString('base64')}`;
   } catch (err) {
-    console.warn(`[warn] Avatar fetch failed (${err.message}), using fallback avatar.`);
+    console.warn(`[warn] Could not read profileimage.jpeg (${err.message}); using fallback placeholder avatar.`);
     return generateFallbackAvatarPngDataUri();
   }
 }
@@ -341,11 +353,13 @@ function computeStreaks(days) {
 }
 
 async function fetchGitHubData() {
+  const avatarDataUri = await loadAvatarDataUri();
+
   if (FORCE_SAMPLE) {
     console.log('[info] --sample flag set; using hardcoded sample data.');
     return {
       ...SAMPLE_DATA,
-      avatarDataUri: generateFallbackAvatarPngDataUri(),
+      avatarDataUri,
     };
   }
 
@@ -353,7 +367,7 @@ async function fetchGitHubData() {
     console.log('[info] GITHUB_TOKEN not set; using hardcoded sample data.');
     return {
       ...SAMPLE_DATA,
-      avatarDataUri: generateFallbackAvatarPngDataUri(),
+      avatarDataUri,
     };
   }
 
@@ -364,7 +378,6 @@ async function fetchGitHubData() {
         bio
         location
         company
-        avatarUrl(size: 256)
         followers {
           totalCount
         }
@@ -482,7 +495,6 @@ async function fetchGitHubData() {
 
     const allDays = rawWeeks.flatMap((w) => w.contributionDays || []);
     const { currentStreak, longestStreak } = computeStreaks(allDays);
-    const avatarDataUri = await fetchAvatarDataUri(user.avatarUrl);
 
     console.log(`[ok] Fetched live GitHub data for @${USERNAME}.`);
     return {
@@ -506,7 +518,7 @@ async function fetchGitHubData() {
     console.warn(`[warn] GitHub API failed (${err.message}); falling back to sample data.`);
     return {
       ...SAMPLE_DATA,
-      avatarDataUri: generateFallbackAvatarPngDataUri(),
+      avatarDataUri,
     };
   }
 }

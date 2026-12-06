@@ -5,7 +5,7 @@ This repository generates a self-contained **Mixtape / Cassette** GitHub profile
 ## 1. Repository Setup
 
 1. Ensure this repository is named **`somesh-opps/somesh-opps`** (matching your GitHub username) and is **Public** so GitHub displays `README.md` on your profile page.
-2. Push all files (`assets/*.svg`, `scripts/generate.mjs`, `.github/workflows/update.yml`, `README.md`, `SETUP.md`) to the `main` branch:
+2. Push all files (`assets/*.svg`, `profileimage.jpeg`, `scripts/generate.mjs`, `.github/workflows/update.yml`, `README.md`, `SETUP.md`) to the `main` branch:
    ```bash
    git add .
    git commit -m "feat: add mixtape cassette profile README"
@@ -23,7 +23,7 @@ This repository generates a self-contained **Mixtape / Cassette** GitHub profile
 1. Go to the **Actions** tab in your repository.
 2. Select **Update Mixtape Profile SVGs** from the left sidebar.
 3. Click **Run workflow → Run workflow** to trigger a manual run.
-4. Once finished, the workflow fetches your live profile data, avatar, repo stars, language bytes, and 52-week contribution calendar using `GITHUB_TOKEN`, regenerates `assets/*.svg`, and commits any changes automatically. Thereafter, it runs daily at `02:00 UTC`.
+4. Once finished, the workflow fetches your live profile data, repo stars, language bytes, and 52-week contribution calendar using `GITHUB_TOKEN`, embeds your committed `profileimage.jpeg`, regenerates `assets/*.svg`, and commits any changes automatically. Thereafter, it runs daily at `02:00 UTC`.
 
 ## 4. Running Locally
 
