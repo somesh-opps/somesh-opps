@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Secrets and local config (never commit tokens)
+.env
+.env.*
+*.pem
+*.key
+token.txt
+*token*.txt
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor and tool folders
+.vscode/
+.idea/
+.antigravity/
+
+# Temporary and local test files
+tmp/
+temp/
+*.tmp
+*.bak
+*.orig
+preview/
+local-*.svg
+
+# NOTE: assets/, README.md and profileimage.jpeg are intentionally NOT ignored.
+# The GitHub Action commits the generated SVGs in assets/.
