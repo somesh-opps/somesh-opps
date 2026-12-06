@@ -1,33 +1,50 @@
 <p align="center">
-  <img src="./assets/mixtape.svg" width="100%" alt="Somesh Kumar Sahoo — Mixtape Cassette Profile" />
+  <img src="./assets/pixel-room.svg" width="100%" alt="Somesh Kumar Sahoo — Pixel Room" />
+</p>
+
+<sub>The window shows the weather in India right now. The monitor scrolls my latest commits; the shelf holds a book for each language I write.</sub>
+
+[GitHub](https://github.com/somesh-opps)
+
+<p align="center">
+  <img src="./assets/about.svg" width="100%" alt="About Somesh Kumar Sahoo" />
 </p>
 
 <p align="center">
-  <img src="./assets/liner-notes.svg" width="100%" alt="Liner Notes" />
+  <img src="./assets/stats.svg" width="100%" alt="GitHub Stats" />
 </p>
 
 <p align="center">
-  <img src="./assets/side-b.svg" width="100%" alt="Side B — The Tracks" />
+  <img src="./assets/projects-heading.svg" width="100%" alt="Projects" />
 </p>
 
-<p align="center">
-  <a href="https://github.com/somesh-opps/someshkumarsahoo.github.io">someshkumarsahoo.github.io</a> ·
-  <a href="https://github.com/somesh-opps/a-larm">a-larm</a> ·
-  <a href="https://github.com/somesh-opps/AEGIS-Guardian">AEGIS-Guardian</a> ·
-  <a href="https://github.com/somesh-opps/SmartPark">SmartPark</a> ·
-  <a href="https://github.com/somesh-opps/portal">portal</a> ·
-  <a href="https://github.com/somesh-opps/portfolio">portfolio</a>
-</p>
+<table width="100%" border="0" cellspacing="0" cellpadding="6">
+  <tr>
+    <td width="50%">
+      <a href="https://github.com/somesh-opps/AEGIS-Guardian">
+        <img src="./assets/card-0.svg" width="100%" alt="AEGIS-Guardian" />
+      </a>
+    </td>
+    <td width="50%">
+      <a href="https://github.com/somesh-opps/a-larm">
+        <img src="./assets/card-1.svg" width="100%" alt="a-larm" />
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <a href="https://github.com/somesh-opps/MoneyMirrorAI">
+        <img src="./assets/card-2.svg" width="100%" alt="MoneyMirrorAI" />
+      </a>
+    </td>
+    <td width="50%">
+      <a href="https://github.com/somesh-opps/SmartPark">
+        <img src="./assets/card-3.svg" width="100%" alt="SmartPark" />
+      </a>
+    </td>
+  </tr>
+</table>
 
 <p align="center">
-  <img src="./assets/genres.svg" width="100%" alt="Genres — Language Breakdown" />
-</p>
-
-<p align="center">
-  <img src="./assets/equalizer.svg" width="100%" alt="Equalizer — 26 Weeks and Streaks" />
-</p>
-
-<p align="center">
-  <a href="https://github.com/somesh-opps"><strong>GitHub</strong></a><br />
-  <sub>Mixtape · tracks are my repos, plays are stars</sub>
+  <img src="./assets/activity.svg" width="100%" alt="26-Week GitHub Activity" />
 </p>

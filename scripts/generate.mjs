@@ -8,7 +8,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 const ASSETS_DIR = path.join(ROOT_DIR, 'assets');
 const PROFILE_IMAGE_PATH = path.join(ROOT_DIR, 'profileimage.jpeg');
-const MAX_AVATAR_BYTES = 150 * 1024;
 
 const USERNAME = process.env.GITHUB_USERNAME || 'somesh-opps';
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
@@ -16,26 +15,18 @@ const FORCE_SAMPLE = process.argv.includes('--sample');
 
 const FONT_MONO =
   "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace";
-const FONT_SANS =
-  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
 
 const COLORS = {
-  bgDark: '#0d1117',
-  bgDeep: '#0a0f14',
-  deckSurface: '#131922',
-  deckBorder: '#242e3d',
-  cassetteBody: '#18202b',
-  cassetteBorder: '#2c384a',
-  cream: '#f0e9d8',
-  beige: '#ddd5c0',
-  creamBorder: '#c8bfa8',
-  blue: '#2f74c0',
-  darkBlue: '#1f4e8c',
-  lightBlue: '#8fb8e8',
-  inkDark: '#181c22',
-  inkMuted: '#4b5563',
-  textLight: '#f0f6fc',
+  bgCard: '#111720',
+  bgCardAlt: '#0e131b',
+  border: '#222b38',
+  borderBright: '#36465d',
+  green: '#3fb950',
+  greenBright: '#56d364',
+  textPrimary: '#f0f6fc',
+  textSecondary: '#c9d1d9',
   textMuted: '#8b949e',
+  cream: '#f0e8d4',
 };
 
 const LANG_COLORS = {
@@ -53,13 +44,114 @@ const LANG_COLORS = {
   Shell: '#89e051',
 };
 
-// 52 weeks summing to 190 contributions (last 26 weeks show peaks and valleys)
-const SAMPLE_WEEKS = [
-  0, 2, 1, 0, 3, 5, 2, 0, 1, 4, 6, 3, 0,
-  1, 2, 0, 4, 8, 5, 2, 1, 0, 3, 6, 4, 2,
-  1, 3, 7, 11, 6, 2, 0, 4, 9, 13, 8, 3, 1,
-  0, 5, 10, 14, 7, 4, 2, 6, 12, 8, 5, 4, 2,
-];
+// 5x7 bitmap pixel font (each string is 5 bits wide, 7 rows tall)
+const PIXEL_FONT_5X7 = {
+  A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+  B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+  C: ['01111', '10000', '10000', '10000', '10000', '10000', '01111'],
+  D: ['11110', '10001', '10001', '10001', '10001', '10001', '11110'],
+  E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+  F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'],
+  G: ['01111', '10000', '10000', '10111', '10001', '10001', '01111'],
+  H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
+  I: ['01110', '00100', '00100', '00100', '00100', '00100', '01110'],
+  J: ['00111', '00010', '00010', '00010', '10010', '10010', '01100'],
+  K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
+  L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
+  M: ['10001', '11011', '10101', '10101', '10001', '10001', '10001'],
+  N: ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
+  O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+  P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+  Q: ['01110', '10001', '10001', '10001', '10101', '10010', '01101'],
+  R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+  S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
+  T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
+  U: ['10001', '10001', '10001', '10001', '10001', '10001', '01110'],
+  V: ['10001', '10001', '10001', '10001', '10001', '01010', '00100'],
+  W: ['10001', '10001', '10001', '10101', '10101', '11011', '10001'],
+  X: ['10001', '10001', '01010', '00100', '01010', '10001', '10001'],
+  Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
+  Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
+  0: ['01110', '10011', '10101', '10101', '11001', '10001', '01110'],
+  1: ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  2: ['01110', '10001', '00001', '00110', '01000', '10000', '11111'],
+  3: ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+  4: ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  5: ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+  6: ['01110', '10000', '10000', '11110', '10001', '10001', '01110'],
+  7: ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  9: ['01110', '10001', '10001', '01111', '00001', '00001', '01110'],
+  ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
+  '-': ['00000', '00000', '00000', '11111', '00000', '00000', '00000'],
+  '.': ['00000', '00000', '00000', '00000', '00000', '01100', '01100'],
+  '/': ['00001', '00010', '00010', '00100', '01000', '01000', '10000'],
+  ':': ['00000', '01100', '01100', '00000', '01100', '01100', '00000'],
+};
+
+function measurePixelTextCols(text) {
+  const chars = String(text).toUpperCase().split('');
+  if (chars.length === 0) return 0;
+  return chars.length * 6 - 1;
+}
+
+function renderPixelText({ text, x, y, pixelSize = 3, fill = '#f0f6fc', align = 'left' }) {
+  const str = String(text).toUpperCase();
+  const totalWidth = measurePixelTextCols(str) * pixelSize;
+  const startX =
+    align === 'center' ? x - totalWidth / 2 : align === 'right' ? x - totalWidth : x;
+
+  const rects = [];
+  for (let i = 0; i < str.length; i++) {
+    const glyph = PIXEL_FONT_5X7[str[i]] || PIXEL_FONT_5X7[' '];
+    const gx = startX + i * 6 * pixelSize;
+    for (let row = 0; row < 7; row++) {
+      for (let col = 0; col < 5; col++) {
+        if (glyph[row][col] === '1') {
+          const rx = Number((gx + col * pixelSize).toFixed(2));
+          const ry = Number((y + row * pixelSize).toFixed(2));
+          rects.push(
+            `<rect x="${rx}" y="${ry}" width="${pixelSize}" height="${pixelSize}" fill="${fill}" />`
+          );
+        }
+      }
+    }
+  }
+  return `<g shape-rendering="crispEdges">${rects.join('')}</g>`;
+}
+
+// Build a deterministic 26x7 contribution grid for sample fallback
+function buildSampleCalendar() {
+  const weeks = [];
+  const highlights = new Set([
+    '1,0', '10,0', '18,0',
+    '13,1', '14,1',
+    '8,3', '19,3',
+    '17,4', '18,4', '20,4', '22,4',
+    '0,6', '7,6', '9,6', '10,6', '16,6', '17,6', '18,6', '24,6',
+  ]);
+  for (let w = 0; w < 26; w++) {
+    const contributionDays = [];
+    for (let d = 0; d < 7; d++) {
+      const key = `${w},${d}`;
+      let count = 0;
+      if (highlights.has(key)) {
+        count = ((w * 7 + d) % 4) + 2;
+        if ((w === 0 && d === 6) || (w === 1 && d === 0) || (w === 10 && d === 0) || (w === 17 && d === 4)) {
+          count = 9;
+        }
+      } else if (w === 25 && d === 5) {
+        count = 4;
+      }
+      contributionDays.push({
+        contributionCount: count,
+        date: `2026-01-${String((w * 7 + d) % 28 + 1).padStart(2, '0')}`,
+      });
+    }
+    weeks.push({ contributionDays });
+  }
+  return weeks;
+}
 
 const SAMPLE_DATA = {
   username: 'somesh-opps',
@@ -69,85 +161,67 @@ const SAMPLE_DATA = {
   company: 'University of Engineering and Management',
   followers: 8,
   publicRepos: 13,
-  year: 2026,
-  avatarDataUri: null,
-  totalContributions: 190,
-  currentStreak: 0,
+  totalCommits: 181,
+  totalPRs: 0,
+  totalStars: 32,
+  currentStreak: 1,
   longestStreak: 6,
-  weeklyContributions: SAMPLE_WEEKS,
+  totalContributions: 193,
+  weatherScene: 'clear_day',
+  avatarDataUri: null,
+  commits: [
+    'somesh-opps: perf: optimize pixel room assets',
+    'AEGIS-Guardian: feat: enhance alert pipeline',
+    'AEGIS-Guardian: style: polish dashboard layout',
+    'a-larm: updated the api requests',
+    'a-larm: added license and docs',
+    'SmartPark: feat: realtime slot sync',
+    'MoneyMirrorAI: fix: transaction parser',
+    'portal: chore: update event schedule',
+  ],
+  topLanguages: [
+    { name: 'TypeScript', color: LANG_COLORS.TypeScript },
+    { name: 'Dart', color: LANG_COLORS.Dart },
+    { name: 'Python', color: LANG_COLORS.Python },
+    { name: 'HTML', color: LANG_COLORS.HTML },
+    { name: 'C++', color: LANG_COLORS['C++'] },
+    { name: 'JavaScript', color: LANG_COLORS.JavaScript },
+  ],
   repos: [
     {
-      name: 'someshkumarsahoo.github.io',
-      description: 'Personal website and developer portfolio hosted on GitHub Pages',
-      stars: 4,
-      language: 'HTML',
-      languageColor: LANG_COLORS.HTML,
-      url: 'https://github.com/somesh-opps/someshkumarsahoo.github.io',
-    },
-    {
-      name: 'a-larm',
-      description: 'A-LARM converts raw spacecraft observations into understandable alerts and telemetry',
-      stars: 3,
-      language: 'Python',
-      languageColor: LANG_COLORS.Python,
-      url: 'https://github.com/somesh-opps/a-larm',
-    },
-    {
       name: 'AEGIS-Guardian',
-      description: 'AEGIS Mission Control (also referred to as AEGIS Guardian) emergency detection platform',
+      description: 'AEGIS Mission Control (also referred to as AEGIS Guardian) is a comprehensive, full-stack campus monitoring and emergency detection platform.',
       stars: 3,
       language: 'TypeScript',
       languageColor: LANG_COLORS.TypeScript,
       url: 'https://github.com/somesh-opps/AEGIS-Guardian',
     },
     {
-      name: 'SmartPark',
-      description: 'SmartPark is an end-to-end smart parking system designed for real-time slot tracking',
+      name: 'a-larm',
+      description: 'A-LARM converts raw spacecraft observations into understandable, actionable early-warning telemetry.',
       stars: 3,
-      language: 'Dart',
-      languageColor: LANG_COLORS.Dart,
-      url: 'https://github.com/somesh-opps/SmartPark',
-    },
-    {
-      name: 'portal',
-      description: 'Interactive contest and project portal built with modern web animations',
-      stars: 3,
-      language: 'TypeScript',
-      languageColor: LANG_COLORS.TypeScript,
-      url: 'https://github.com/somesh-opps/portal',
-    },
-    {
-      name: 'portfolio',
-      description: 'My personal portfolio website',
-      stars: 3,
-      language: 'TypeScript',
-      languageColor: LANG_COLORS.TypeScript,
-      url: 'https://github.com/somesh-opps/portfolio',
-    },
-    {
-      name: 'CropIntel',
-      description: 'AI-powered smart farm assistant with crop health analysis and voice guidance',
-      stars: 2,
-      language: 'Dart',
-      languageColor: LANG_COLORS.Dart,
-      url: 'https://github.com/somesh-opps/CropIntel',
+      language: 'Python',
+      languageColor: LANG_COLORS.Python,
+      url: 'https://github.com/somesh-opps/a-larm',
     },
     {
       name: 'MoneyMirrorAI',
-      description: 'Intelligent personal financial twin and analytics platform powered by AI',
+      description: 'Upload Your Transactions -> Understand Your Future in Under 60 Seconds with AI analytics.',
       stars: 2,
       language: 'TypeScript',
       languageColor: LANG_COLORS.TypeScript,
       url: 'https://github.com/somesh-opps/MoneyMirrorAI',
     },
+    {
+      name: 'SmartPark',
+      description: 'SmartPark is an end-to-end smart parking system designed for real-time parking visibility and slot tracking.',
+      stars: 3,
+      language: 'Dart',
+      languageColor: LANG_COLORS.Dart,
+      url: 'https://github.com/somesh-opps/SmartPark',
+    },
   ],
-  languages: [
-    { name: 'TypeScript', percent: 45, color: LANG_COLORS.TypeScript },
-    { name: 'Dart', percent: 26, color: LANG_COLORS.Dart },
-    { name: 'Python', percent: 16, color: LANG_COLORS.Python },
-    { name: 'HTML', percent: 5, color: LANG_COLORS.HTML },
-    { name: 'C++', percent: 3, color: LANG_COLORS['C++'] },
-  ],
+  calendarWeeks: buildSampleCalendar(),
 };
 
 function escapeXml(str = '') {
@@ -165,100 +239,66 @@ function truncate(str = '', max = 50) {
   return clean.slice(0, Math.max(0, max - 1)).trimEnd() + '…';
 }
 
-function wrapTwoLines(text = '', maxPerLine = 66) {
-  const words = String(text).replace(/\s+/g, ' ').trim().split(' ');
-  const lines = ['', ''];
-  let idx = 0;
-  for (const word of words) {
-    if (idx === 0) {
-      const candidate = lines[0] ? `${lines[0]} ${word}` : word;
-      if (candidate.length <= maxPerLine) {
-        lines[0] = candidate;
-      } else {
-        idx = 1;
-        lines[1] = word;
-      }
+function wrapLines(text = '', maxPerLine = 40, maxLines = 3) {
+  const words = String(text).replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const lines = [];
+  let current = '';
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    const candidate = current ? `${current} ${w}` : w;
+    if (candidate.length <= maxPerLine) {
+      current = candidate;
     } else {
-      const candidate = lines[1] ? `${lines[1]} ${word}` : word;
-      if (candidate.length <= maxPerLine) {
-        lines[1] = candidate;
-      } else {
-        lines[1] = truncate(candidate, maxPerLine);
+      if (lines.length + 1 >= maxLines) {
+        lines.push(truncate(candidate, maxPerLine));
+        current = '';
         break;
       }
+      if (current) lines.push(current);
+      current = w.length > maxPerLine ? truncate(w, maxPerLine) : w;
     }
   }
+  if (current && lines.length < maxLines) {
+    lines.push(current);
+  }
   return lines;
+}
+
+function hashSeed(str = '') {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
 }
 
 function langColor(name, apiColor) {
   return LANG_COLORS[name] || apiColor || '#8b949e';
 }
 
-/**
- * Generates a crisp 128x128 PNG data URI in pure Node (zero dependencies)
- * as an offline fallback avatar so <image href="data:image/png;base64,..."> always renders.
- */
-function generateFallbackAvatarPngDataUri() {
-  const size = 128;
-  const raw = Buffer.alloc((size * 4 + 1) * size);
-  const cx = size / 2;
-  const cy = size / 2;
+function hexToRgb(hex = '#3178c6') {
+  const clean = hex.replace('#', '');
+  const num = parseInt(clean.length === 3 ? clean.replace(/(.)/g, '$1$1') : clean, 16);
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+}
 
-  // Simple 5x7 pixel bitmap for "S"
-  const glyphS = [
-    '01110',
-    '10001',
-    '10000',
-    '01110',
-    '00001',
-    '10001',
-    '01110',
-  ];
+function shadeHex(hex, factor) {
+  const [r, g, b] = hexToRgb(hex);
+  const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+  const nr = clamp(r + (factor > 0 ? (255 - r) * factor : r * factor));
+  const ng = clamp(g + (factor > 0 ? (255 - g) * factor : g * factor));
+  const nb = clamp(b + (factor > 0 ? (255 - b) * factor : b * factor));
+  return `#${((1 << 24) + (nr << 16) + (ng << 8) + nb).toString(16).slice(1)}`;
+}
 
-  for (let y = 0; y < size; y++) {
-    const rowStart = y * (size * 4 + 1);
-    raw[rowStart] = 0; // filter type 0
-    for (let x = 0; x < size; x++) {
-      const dx = x - cx;
-      const dy = y - cy;
-      const dist = Math.hypot(dx, dy);
-
-      // Gradient deep-blue/slate background with subtle vinyl grooves
-      const t = y / size;
-      let r = Math.round(16 + t * 18);
-      let g = Math.round(32 + t * 42);
-      let b = Math.round(58 + t * 72);
-
-      // Subtle concentric cassette/vinyl rings
-      if (dist > 24 && dist < 56 && Math.round(dist) % 6 === 0) {
-        r += 10;
-        g += 16;
-        b += 26;
-      }
-
-      // Inner cream badge circle
-      if (dist <= 30) {
-        r = 240;
-        g = 233;
-        b = 216;
-      }
-
-      // Draw crisp centered "S" monogram in primary blue inside cream badge
-      const gx = Math.floor((x - (cx - 15)) / 6);
-      const gy = Math.floor((y - (cy - 21)) / 6);
-      if (gy >= 0 && gy < 7 && gx >= 0 && gx < 5 && glyphS[gy][gx] === '1') {
-        r = 47;
-        g = 116;
-        b = 192;
-      }
-
-      const px = rowStart + 1 + x * 4;
-      raw[px] = r;
-      raw[px + 1] = g;
-      raw[px + 2] = b;
-      raw[px + 3] = 255;
-    }
+// Encode an RGBA buffer (size x size x 4) as a base64 PNG data URI via Node built-in zlib
+function encodeRgbaToPngDataUri(rgba, width, height) {
+  const raw = Buffer.alloc((width * 4 + 1) * height);
+  for (let y = 0; y < height; y++) {
+    const rowStart = y * (width * 4 + 1);
+    raw[rowStart] = 0;
+    rgba.copy(raw, rowStart + 1, y * width * 4, (y + 1) * width * 4);
   }
 
   function crc32(buf) {
@@ -282,10 +322,10 @@ function generateFallbackAvatarPngDataUri() {
   }
 
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
   ihdr[10] = 0;
   ihdr[11] = 0;
   ihdr[12] = 0;
@@ -297,31 +337,429 @@ function generateFallbackAvatarPngDataUri() {
     chunk('IDAT', compressed),
     chunk('IEND', Buffer.alloc(0)),
   ]);
-
   return `data:image/png;base64,${png.toString('base64')}`;
 }
 
-async function loadAvatarDataUri() {
-  try {
-    let buf = await fs.readFile(PROFILE_IMAGE_PATH);
-    if (buf.length > MAX_AVATAR_BYTES) {
-      try {
-        const { default: sharp } = await import('sharp');
-        buf = await sharp(buf)
-          .resize(256, 256, { fit: 'cover', position: 'centre' })
-          .jpeg({ quality: 84 })
-          .toBuffer();
-      } catch (resizeErr) {
-        console.warn(
-          `[warn] profileimage.jpeg is ${(buf.length / 1024).toFixed(1)} KB (> 150 KB) and sharp is unavailable (${resizeErr.message}); embedding original image.`
-        );
+/**
+ * Pure-JS Baseline JPEG (SOF0) decoder -> 64x64 box-filter downscale -> PNG data URI.
+ * Zero external dependencies so GitHub Actions & local Node work identically.
+ */
+function decodeBaselineJpegToRgba(buf) {
+  const ZIGZAG = [
+    0, 1, 8, 16, 9, 2, 3, 10,
+    17, 24, 32, 25, 18, 11, 4, 5,
+    12, 19, 26, 33, 40, 48, 41, 34,
+    27, 20, 13, 6, 7, 14, 21, 28,
+    35, 42, 49, 56, 57, 50, 43, 36,
+    29, 22, 15, 23, 30, 37, 44, 51,
+    58, 59, 52, 45, 38, 31, 39, 46,
+    53, 60, 61, 54, 47, 55, 62, 63,
+  ];
+
+  // Precompute cosine table for 8x8 IDCT
+  const COS = new Float64Array(64);
+  for (let u = 0; u < 8; u++) {
+    for (let x = 0; x < 8; x++) {
+      COS[u * 8 + x] = Math.cos(((2 * x + 1) * u * Math.PI) / 16) * (u === 0 ? 1 / Math.SQRT2 : 1);
+    }
+  }
+
+  let pos = 0;
+  if (buf[0] !== 0xff || buf[1] !== 0xd8) {
+    throw new Error('Not a valid JPEG');
+  }
+  pos = 2;
+
+  const qTables = new Array(4);
+  const huffDC = new Array(4);
+  const huffAC = new Array(4);
+  let width = 0;
+  let height = 0;
+  let components = [];
+  let restartInterval = 0;
+  let scanStart = -1;
+  let scanComps = [];
+
+  function buildHuffTable(counts, symbols) {
+    const codes = [];
+    let code = 0;
+    let k = 0;
+    for (let bits = 1; bits <= 16; bits++) {
+      for (let i = 0; i < counts[bits - 1]; i++) {
+        codes.push({ bits, code, sym: symbols[k++] });
+        code++;
+      }
+      code <<= 1;
+    }
+    const maxCode = new Int32Array(17).fill(-1);
+    const minCode = new Int32Array(17).fill(0);
+    const valPtr = new Int32Array(17).fill(0);
+    let p = 0;
+    for (let l = 1; l <= 16; l++) {
+      if (counts[l - 1] > 0) {
+        valPtr[l] = p;
+        minCode[l] = codes[p].code;
+        p += counts[l - 1];
+        maxCode[l] = codes[p - 1].code;
       }
     }
-    console.log(`[ok] Loaded local avatar (${(buf.length / 1024).toFixed(1)} KB) from profileimage.jpeg.`);
-    return `data:image/jpeg;base64,${buf.toString('base64')}`;
+    return { maxCode, minCode, valPtr, symbols };
+  }
+
+  while (pos < buf.length) {
+    if (buf[pos] !== 0xff) {
+      pos++;
+      continue;
+    }
+    while (pos < buf.length && buf[pos] === 0xff) pos++;
+    const marker = buf[pos++];
+    if (marker === 0xd9) break; // EOI
+    if (marker === 0x00 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+
+    const len = buf.readUInt16BE(pos);
+    const segStart = pos + 2;
+    const segEnd = pos + len;
+
+    if (marker === 0xdb) {
+      let p = segStart;
+      while (p < segEnd) {
+        const info = buf[p++];
+        const precision = info >> 4;
+        const id = info & 0x0f;
+        const qt = new Int32Array(64);
+        for (let i = 0; i < 64; i++) {
+          qt[ZIGZAG[i]] = precision === 0 ? buf[p++] : (buf.readUInt16BE(p), (p += 2));
+        }
+        qTables[id] = qt;
+      }
+    } else if (marker === 0xc0) {
+      height = buf.readUInt16BE(segStart + 1);
+      width = buf.readUInt16BE(segStart + 3);
+      const numComps = buf[segStart + 5];
+      components = [];
+      let p = segStart + 6;
+      for (let i = 0; i < numComps; i++) {
+        const id = buf[p++];
+        const samp = buf[p++];
+        const qtId = buf[p++];
+        components.push({
+          id,
+          h: samp >> 4,
+          v: samp & 0x0f,
+          qtId,
+          dcPred: 0,
+        });
+      }
+    } else if (marker === 0xc2) {
+      throw new Error('Progressive JPEG requires sharp');
+    } else if (marker === 0xc4) {
+      let p = segStart;
+      while (p < segEnd) {
+        const info = buf[p++];
+        const cls = info >> 4; // 0 = DC, 1 = AC
+        const id = info & 0x0f;
+        const counts = buf.subarray(p, p + 16);
+        p += 16;
+        const total = counts.reduce((a, b) => a + b, 0);
+        const symbols = buf.subarray(p, p + total);
+        p += total;
+        const tbl = buildHuffTable(counts, symbols);
+        if (cls === 0) huffDC[id] = tbl;
+        else huffAC[id] = tbl;
+      }
+    } else if (marker === 0xdd) {
+      restartInterval = buf.readUInt16BE(segStart);
+    } else if (marker === 0xda) {
+      const ns = buf[segStart];
+      let p = segStart + 1;
+      scanComps = [];
+      for (let i = 0; i < ns; i++) {
+        const cid = buf[p++];
+        const tbl = buf[p++];
+        const comp = components.find((c) => c.id === cid);
+        scanComps.push({ comp, dcId: tbl >> 4, acId: tbl & 0x0f });
+      }
+      scanStart = segEnd;
+      break;
+    }
+
+    pos = segEnd;
+  }
+
+  if (!width || !height || scanStart < 0) {
+    throw new Error('Incomplete JPEG stream');
+  }
+
+  let bytePos = scanStart;
+  let bitBuf = 0;
+  let bitCnt = 0;
+
+  function nextByte() {
+    while (bytePos < buf.length) {
+      const b = buf[bytePos++];
+      if (b === 0xff) {
+        const n = buf[bytePos++];
+        if (n === 0x00) return 0xff;
+        if (n >= 0xd0 && n <= 0xd7) {
+          bitBuf = 0;
+          bitCnt = 0;
+          return nextByte();
+        }
+        return 0;
+      }
+      return b;
+    }
+    return 0;
+  }
+
+  function readBit() {
+    if (bitCnt === 0) {
+      bitBuf = nextByte();
+      bitCnt = 8;
+    }
+    bitCnt--;
+    return (bitBuf >> bitCnt) & 1;
+  }
+
+  function readBits(n) {
+    let val = 0;
+    for (let i = 0; i < n; i++) {
+      val = (val << 1) | readBit();
+    }
+    return val;
+  }
+
+  function decodeHuff(tbl) {
+    let code = 0;
+    for (let l = 1; l <= 16; l++) {
+      code = (code << 1) | readBit();
+      if (tbl.maxCode[l] >= 0 && code <= tbl.maxCode[l]) {
+        return tbl.symbols[tbl.valPtr[l] + (code - tbl.minCode[l])];
+      }
+    }
+    return 0;
+  }
+
+  function receiveExtend(len) {
+    if (len === 0) return 0;
+    const v = readBits(len);
+    const threshold = 1 << (len - 1);
+    return v < threshold ? v - (1 << len) + 1 : v;
+  }
+
+  function idct8x8(block, qt) {
+    const tmp = new Float64Array(64);
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        let sum = 0;
+        for (let u = 0; u < 8; u++) {
+          sum += block[y * 8 + u] * qt[y * 8 + u] * COS[u * 8 + x];
+        }
+        tmp[y * 8 + x] = sum;
+      }
+    }
+    const out = new Uint8ClampedArray(64);
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        let sum = 0;
+        for (let v = 0; v < 8; v++) {
+          sum += tmp[v * 8 + x] * COS[v * 8 + y];
+        }
+        out[y * 8 + x] = Math.round(sum * 0.25 + 128);
+      }
+    }
+    return out;
+  }
+
+  const maxH = Math.max(...components.map((c) => c.h));
+  const maxV = Math.max(...components.map((c) => c.v));
+  const mcuW = maxH * 8;
+  const mcuH = maxV * 8;
+  const mcusX = Math.ceil(width / mcuW);
+  const mcusY = Math.ceil(height / mcuH);
+
+  const planes = components.map((c) => new Uint8Array(mcusX * c.h * 8 * mcusY * c.v * 8));
+  const block = new Int32Array(64);
+  let mcuCount = 0;
+
+  for (let my = 0; my < mcusY; my++) {
+    for (let mx = 0; mx < mcusX; mx++) {
+      if (restartInterval > 0 && mcuCount > 0 && mcuCount % restartInterval === 0) {
+        bitBuf = 0;
+        bitCnt = 0;
+        for (const c of components) c.dcPred = 0;
+      }
+      mcuCount++;
+
+      for (let ci = 0; ci < scanComps.length; ci++) {
+        const sc = scanComps[ci];
+        const comp = sc.comp;
+        const qt = qTables[comp.qtId];
+        const planeW = mcusX * comp.h * 8;
+
+        for (let v = 0; v < comp.v; v++) {
+          for (let h = 0; h < comp.h; h++) {
+            block.fill(0);
+            const dcLen = decodeHuff(huffDC[sc.dcId]);
+            const dcDiff = receiveExtend(dcLen);
+            comp.dcPred += dcDiff;
+            block[0] = comp.dcPred;
+
+            let k = 1;
+            while (k < 64) {
+              const rs = decodeHuff(huffAC[sc.acId]);
+              if (rs === 0) break;
+              const run = rs >> 4;
+              const size = rs & 0x0f;
+              if (size === 0) {
+                if (run === 15) k += 16;
+                else break;
+              } else {
+                k += run;
+                if (k < 64) {
+                  block[ZIGZAG[k]] = receiveExtend(size);
+                  k++;
+                }
+              }
+            }
+
+            const pixels = idct8x8(block, qt);
+            const bx = (mx * comp.h + h) * 8;
+            const by = (my * comp.v + v) * 8;
+            for (let py = 0; py < 8; py++) {
+              const dstOff = (by + py) * planeW + bx;
+              for (let px = 0; px < 8; px++) {
+                planes[ci][dstOff + px] = pixels[py * 8 + px];
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const rgba = Buffer.alloc(width * height * 4);
+  const comp0 = components[0];
+  const comp1 = components[1];
+  const comp2 = components[2];
+  const w0 = mcusX * comp0.h * 8;
+  const w1 = comp1 ? mcusX * comp1.h * 8 : w0;
+  const w2 = comp2 ? mcusX * comp2.h * 8 : w0;
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const yy = planes[0][Math.floor((y * comp0.v) / maxV) * w0 + Math.floor((x * comp0.h) / maxH)];
+      let r = yy;
+      let g = yy;
+      let b = yy;
+      if (comp1 && comp2) {
+        const cb =
+          planes[1][Math.floor((y * comp1.v) / maxV) * w1 + Math.floor((x * comp1.h) / maxH)] - 128;
+        const cr =
+          planes[2][Math.floor((y * comp2.v) / maxV) * w2 + Math.floor((x * comp2.h) / maxH)] - 128;
+        r = Math.max(0, Math.min(255, Math.round(yy + 1.402 * cr)));
+        g = Math.max(0, Math.min(255, Math.round(yy - 0.344136 * cb - 0.714136 * cr)));
+        b = Math.max(0, Math.min(255, Math.round(yy + 1.772 * cb)));
+      }
+      const dst = (y * width + x) * 4;
+      rgba[dst] = r;
+      rgba[dst + 1] = g;
+      rgba[dst + 2] = b;
+      rgba[dst + 3] = 255;
+    }
+  }
+
+  return { width, height, rgba };
+}
+
+function downsampleRgbaTo64(src, srcW, srcH) {
+  const dstSize = 64;
+  const out = Buffer.alloc(dstSize * dstSize * 4);
+  // Center-crop to square before downscaling to avoid distortion
+  const cropSize = Math.min(srcW, srcH);
+  const offX = Math.floor((srcW - cropSize) / 2);
+  const offY = Math.floor((srcH - cropSize) / 2);
+
+  for (let dy = 0; dy < dstSize; dy++) {
+    const sy0 = offY + Math.floor((dy * cropSize) / dstSize);
+    const sy1 = Math.max(sy0 + 1, offY + Math.floor(((dy + 1) * cropSize) / dstSize));
+    for (let dx = 0; dx < dstSize; dx++) {
+      const sx0 = offX + Math.floor((dx * cropSize) / dstSize);
+      const sx1 = Math.max(sx0 + 1, offX + Math.floor(((dx + 1) * cropSize) / dstSize));
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      let count = 0;
+      for (let sy = sy0; sy < sy1; sy++) {
+        for (let sx = sx0; sx < sx1; sx++) {
+          const p = (sy * srcW + sx) * 4;
+          sr += src[p];
+          sg += src[p + 1];
+          sb += src[p + 2];
+          count++;
+        }
+      }
+      const dst = (dy * dstSize + dx) * 4;
+      out[dst] = Math.round(sr / count);
+      out[dst + 1] = Math.round(sg / count);
+      out[dst + 2] = Math.round(sb / count);
+      out[dst + 3] = 255;
+    }
+  }
+  return out;
+}
+
+function generatePixelPlaceholderAvatar64() {
+  const size = 64;
+  const rgba = Buffer.alloc(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const px = Math.floor(x / 4); // 16x16 pixel grid
+      const py = Math.floor(y / 4);
+      let [r, g, b] = [20, 29, 44];
+      // Simple pixel-art dev portrait
+      const inHead = px >= 5 && px <= 10 && py >= 3 && py <= 8;
+      const inHair = px >= 5 && px <= 10 && py >= 2 && py <= 4;
+      const inBody = px >= 4 && px <= 11 && py >= 10 && py <= 15;
+      const isEye = (px === 6 || px === 9) && py === 6;
+      const isSmile = px >= 7 && px <= 8 && py === 8;
+      if (inHead) [r, g, b] = [228, 182, 146];
+      if (inHair) [r, g, b] = [34, 38, 48];
+      if (inBody) [r, g, b] = [47, 116, 192];
+      if (isEye) [r, g, b] = [22, 27, 34];
+      if (isSmile) [r, g, b] = [165, 96, 78];
+
+      const dst = (y * size + x) * 4;
+      rgba[dst] = r;
+      rgba[dst + 1] = g;
+      rgba[dst + 2] = b;
+      rgba[dst + 3] = 255;
+    }
+  }
+  return encodeRgbaToPngDataUri(rgba, size, size);
+}
+
+async function loadPixelAvatarDataUri() {
+  try {
+    const rawBuf = await fs.readFile(PROFILE_IMAGE_PATH);
+    try {
+      const { default: sharp } = await import('sharp');
+      const resized = await sharp(rawBuf)
+        .resize(64, 64, { fit: 'cover', position: 'centre' })
+        .png({ compressionLevel: 9 })
+        .toBuffer();
+      console.log(`[ok] Downscaled profileimage.jpeg to 64x64 via sharp (${(resized.length / 1024).toFixed(1)} KB).`);
+      return `data:image/png;base64,${resized.toString('base64')}`;
+    } catch {
+      const decoded = decodeBaselineJpegToRgba(rawBuf);
+      const downscaled = downsampleRgbaTo64(decoded.rgba, decoded.width, decoded.height);
+      const uri = encodeRgbaToPngDataUri(downscaled, 64, 64);
+      console.log(`[ok] Downscaled profileimage.jpeg (${decoded.width}x${decoded.height}) to 64x64 pixel PNG via pure-JS decoder.`);
+      return uri;
+    }
   } catch (err) {
-    console.warn(`[warn] Could not read profileimage.jpeg (${err.message}); using fallback placeholder avatar.`);
-    return generateFallbackAvatarPngDataUri();
+    console.warn(`[warn] Could not load profileimage.jpeg (${err.message}); using pixel-art placeholder.`);
+    return generatePixelPlaceholderAvatar64();
   }
 }
 
@@ -340,7 +778,6 @@ function computeStreaks(days) {
   let current = 0;
   if (days.length > 0) {
     let idx = days.length - 1;
-    // If today has 0 contributions so far, allow yesterday's active streak
     if (days[idx].contributionCount === 0 && idx > 0 && days[idx - 1].contributionCount > 0) {
       idx -= 1;
     }
@@ -352,22 +789,92 @@ function computeStreaks(days) {
   return { currentStreak: current, longestStreak: longest };
 }
 
-async function fetchGitHubData() {
-  const avatarDataUri = await loadAvatarDataUri();
-
-  if (FORCE_SAMPLE) {
-    console.log('[info] --sample flag set; using hardcoded sample data.');
-    return {
-      ...SAMPLE_DATA,
-      avatarDataUri,
-    };
+function mapOpenMeteoWeather(weatherCode, isDay) {
+  if (weatherCode === 0) return isDay ? 'clear_day' : 'clear_night';
+  if (weatherCode === 1 || weatherCode === 2) return isDay ? 'partly_cloudy_day' : 'partly_cloudy_night';
+  if (weatherCode === 3) return 'cloudy';
+  if (weatherCode === 45 || weatherCode === 48) return 'fog';
+  if (
+    (weatherCode >= 51 && weatherCode <= 67) ||
+    (weatherCode >= 71 && weatherCode <= 77) ||
+    (weatherCode >= 80 && weatherCode <= 86)
+  ) {
+    return 'rain';
   }
+  if (weatherCode >= 95) return 'thunderstorm';
+  return isDay ? 'clear_day' : 'clear_night';
+}
 
-  if (!TOKEN) {
-    console.log('[info] GITHUB_TOKEN not set; using hardcoded sample data.');
+async function fetchWeatherScene() {
+  if (FORCE_SAMPLE) return SAMPLE_DATA.weatherScene;
+  try {
+    const url =
+      'https://api.open-meteo.com/v1/forecast?latitude=22.57&longitude=88.36&current=weather_code,is_day';
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const code = json?.current?.weather_code ?? 0;
+    const isDay = (json?.current?.is_day ?? 1) === 1;
+    const scene = mapOpenMeteoWeather(code, isDay);
+    console.log(`[ok] Weather in Kolkata: code=${code}, is_day=${isDay} -> ${scene}`);
+    return scene;
+  } catch (err) {
+    console.warn(`[warn] Weather fetch failed (${err.message}); falling back to sunny day.`);
+    return 'clear_day';
+  }
+}
+
+async function fetchLatestCommits() {
+  if (FORCE_SAMPLE) return SAMPLE_DATA.commits;
+  try {
+    const headers = { 'User-Agent': 'somesh-opps-pixel-room' };
+    if (TOKEN) headers.Authorization = `Bearer ${TOKEN}`;
+    const res = await fetch(`https://api.github.com/users/${USERNAME}/events/public?per_page=30`, {
+      headers,
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const events = await res.json();
+    const lines = [];
+    for (const ev of events) {
+      if (ev.type !== 'PushEvent') continue;
+      const repoShort = (ev.repo?.name || '').split('/').pop() || USERNAME;
+      for (const c of ev.payload?.commits || []) {
+        const msg = String(c.message || '').split('\n')[0].trim();
+        if (msg) lines.push(`${repoShort}: ${msg}`);
+        if (lines.length >= 8) break;
+      }
+      if (lines.length >= 8) break;
+    }
+    if (lines.length > 0) {
+      console.log(`[ok] Fetched ${lines.length} latest commit lines.`);
+      return lines;
+    }
+    throw new Error('No recent PushEvent commits');
+  } catch (err) {
+    console.warn(`[warn] Events commit fetch failed (${err.message}); using fallback commit feed.`);
+    return SAMPLE_DATA.commits;
+  }
+}
+
+async function fetchGitHubData() {
+  const [avatarDataUri, weatherScene, commits] = await Promise.all([
+    loadPixelAvatarDataUri(),
+    fetchWeatherScene(),
+    fetchLatestCommits(),
+  ]);
+
+  if (FORCE_SAMPLE || !TOKEN) {
+    console.log(
+      FORCE_SAMPLE
+        ? '[info] --sample flag set; using fallback profile data.'
+        : '[info] GITHUB_TOKEN not set; using fallback profile data.'
+    );
     return {
       ...SAMPLE_DATA,
       avatarDataUri,
+      weatherScene,
+      commits,
     };
   }
 
@@ -393,6 +900,7 @@ async function fetchGitHubData() {
             name
             description
             stargazerCount
+            pushedAt
             url
             primaryLanguage {
               name
@@ -410,6 +918,9 @@ async function fetchGitHubData() {
           }
         }
         contributionsCollection {
+          totalCommitContributions
+          restrictedContributionsCount
+          totalPullRequestContributions
           contributionCalendar {
             totalContributions
             weeks {
@@ -430,36 +941,37 @@ async function fetchGitHubData() {
       headers: {
         Authorization: `Bearer ${TOKEN}`,
         'Content-Type': 'application/json',
-        'User-Agent': 'somesh-opps-mixtape-generator',
+        'User-Agent': 'somesh-opps-pixel-room',
       },
       body: JSON.stringify({ query, variables: { login: USERNAME } }),
+      signal: AbortSignal.timeout(10000),
     });
 
-    if (!res.ok) {
-      throw new Error(`GitHub GraphQL HTTP ${res.status}`);
-    }
-
+    if (!res.ok) throw new Error(`GitHub GraphQL HTTP ${res.status}`);
     const json = await res.json();
-    if (json.errors?.length) {
-      throw new Error(json.errors.map((e) => e.message).join('; '));
-    }
+    if (json.errors?.length) throw new Error(json.errors.map((e) => e.message).join('; '));
 
     const user = json.data?.user;
-    if (!user) {
-      throw new Error(`User "${USERNAME}" not found`);
-    }
+    if (!user) throw new Error(`User "${USERNAME}" not found`);
 
     const repoNodes = user.repositories?.nodes || [];
-    const repos = repoNodes.slice(0, 8).map((r) => ({
+    const totalStars = repoNodes.reduce((sum, r) => sum + (r.stargazerCount || 0), 0);
+
+    const sortedRepos = [...repoNodes].sort((a, b) => {
+      const starDiff = (b.stargazerCount || 0) - (a.stargazerCount || 0);
+      if (starDiff !== 0) return starDiff;
+      return new Date(b.pushedAt || 0).getTime() - new Date(a.pushedAt || 0).getTime();
+    });
+
+    const repos = sortedRepos.slice(0, 4).map((r) => ({
       name: r.name,
-      description: r.description || 'No description provided',
+      description: r.description || 'No description provided.',
       stars: r.stargazerCount ?? 0,
       language: r.primaryLanguage?.name || 'Code',
       languageColor: langColor(r.primaryLanguage?.name, r.primaryLanguage?.color),
       url: r.url || `https://github.com/${USERNAME}/${r.name}`,
     }));
 
-    // Aggregate real language bytes across all owned non-fork public repos
     const byteTotals = new Map();
     for (const r of repoNodes) {
       for (const edge of r.languages?.edges || []) {
@@ -473,30 +985,22 @@ async function fetchGitHubData() {
       }
     }
 
-    const totalBytes = Array.from(byteTotals.values()).reduce((s, v) => s + v.bytes, 0);
-    const languages = Array.from(byteTotals.entries())
+    const topLanguages = Array.from(byteTotals.entries())
       .sort((a, b) => b[1].bytes - a[1].bytes)
-      .slice(0, 5)
+      .slice(0, 6)
       .map(([name, info]) => ({
         name,
-        percent: totalBytes > 0 ? Math.max(1, Math.round((info.bytes / totalBytes) * 100)) : 0,
         color: langColor(name, info.color),
       }));
 
-    const cal = user.contributionsCollection?.contributionCalendar;
+    const cc = user.contributionsCollection;
+    const cal = cc?.contributionCalendar;
     const rawWeeks = cal?.weeks || [];
-    const weeklyTotals = rawWeeks.map((w) =>
-      (w.contributionDays || []).reduce((sum, d) => sum + (d.contributionCount || 0), 0)
-    );
-    const weeklyContributions = weeklyTotals.slice(-52);
-    while (weeklyContributions.length < 52) {
-      weeklyContributions.unshift(0);
-    }
-
+    const calendarWeeks = rawWeeks.slice(-26);
     const allDays = rawWeeks.flatMap((w) => w.contributionDays || []);
     const { currentStreak, longestStreak } = computeStreaks(allDays);
 
-    console.log(`[ok] Fetched live GitHub data for @${USERNAME}.`);
+    console.log(`[ok] Fetched live GitHub GraphQL data for @${USERNAME}.`);
     return {
       username: USERNAME,
       name: user.name || USERNAME,
@@ -505,299 +1009,467 @@ async function fetchGitHubData() {
       company: user.company || '',
       followers: user.followers?.totalCount ?? 0,
       publicRepos: user.repositories?.totalCount ?? repoNodes.length,
-      year: new Date().getFullYear(),
-      avatarDataUri,
-      totalContributions: cal?.totalContributions ?? 0,
+      totalCommits: (cc?.totalCommitContributions ?? 0) + (cc?.restrictedContributionsCount ?? 0),
+      totalPRs: cc?.totalPullRequestContributions ?? 0,
+      totalStars,
       currentStreak,
       longestStreak,
-      weeklyContributions,
+      totalContributions: cal?.totalContributions ?? 0,
+      weatherScene,
+      avatarDataUri,
+      commits,
+      topLanguages: topLanguages.length ? topLanguages : SAMPLE_DATA.topLanguages,
       repos: repos.length ? repos : SAMPLE_DATA.repos,
-      languages: languages.length ? languages : SAMPLE_DATA.languages,
+      calendarWeeks: calendarWeeks.length ? calendarWeeks : SAMPLE_DATA.calendarWeeks,
     };
   } catch (err) {
     console.warn(`[warn] GitHub API failed (${err.message}); falling back to sample data.`);
     return {
       ...SAMPLE_DATA,
       avatarDataUri,
+      weatherScene,
+      commits,
     };
   }
 }
 
-function renderEqualizerBar({ x, width, baseY, height, rx, fill, idx, animated, minBounceHeight = 3 }) {
-  const y = baseY - height;
-  if (!animated) {
-    return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}" fill="${fill}" />`;
+function renderWeatherScene(scene) {
+  const isNight = scene === 'clear_night' || scene === 'partly_cloudy_night';
+  const isOvercast = scene === 'cloudy' || scene === 'rain' || scene === 'thunderstorm' || scene === 'fog';
+
+  let skyColors = ['#58a6ff', '#79c0ff', '#a5d6ff'];
+  if (isNight) skyColors = ['#091224', '#101d38', '#18294c'];
+  else if (scene === 'thunderstorm') skyColors = ['#1d2636', '#283347', '#334157'];
+  else if (scene === 'rain' || scene === 'cloudy') skyColors = ['#3c4e68', '#4e6380', '#637a99'];
+  else if (scene === 'fog') skyColors = ['#5a687a', '#708094', '#8998ab'];
+
+  const skyBands = `
+    <rect x="50" y="70" width="180" height="52" fill="${skyColors[0]}" />
+    <rect x="50" y="122" width="180" height="52" fill="${skyColors[1]}" />
+    <rect x="50" y="174" width="180" height="52" fill="${skyColors[2]}" />`;
+
+  let celestial = '';
+  if (isNight) {
+    // Pixel moon + twinkling stars
+    const stars = [
+      [66, 86, '2.4s', '0s'],
+      [104, 110, '3.1s', '0.5s'],
+      [162, 92, '2.7s', '1.1s'],
+      [82, 166, '2.9s', '0.3s'],
+      [204, 158, '2.2s', '0.9s'],
+    ]
+      .map(
+        ([sx, sy, dur, begin]) =>
+          `<rect x="${sx}" y="${sy}" width="4" height="4" fill="#f8fafc">
+            <animate attributeName="opacity" values="0.25;1;0.25" dur="${dur}" begin="${begin}" repeatCount="indefinite" />
+          </rect>`
+      )
+      .join('');
+    celestial = `
+      ${stars}
+      <g shape-rendering="crispEdges">
+        <rect x="176" y="84" width="24" height="24" fill="#f6e9b2" />
+        <rect x="180" y="80" width="16" height="4" fill="#f6e9b2" />
+        <rect x="180" y="108" width="16" height="4" fill="#f6e9b2" />
+        <rect x="188" y="84" width="12" height="16" fill="${skyColors[0]}" />
+      </g>`;
+  } else if (!isOvercast) {
+    // Pixel sun on top right pane
+    celestial = `
+      <g shape-rendering="crispEdges">
+        <rect x="172" y="86" width="28" height="28" fill="#ffd43b" />
+        <rect x="176" y="82" width="20" height="4" fill="#ffe066" />
+        <rect x="176" y="114" width="20" height="4" fill="#fcc419" />
+        <rect x="168" y="90" width="4" height="20" fill="#ffe066" />
+        <rect x="200" y="90" width="4" height="20" fill="#fcc419" />
+      </g>`;
   }
-  const lowH = Number(Math.max(minBounceHeight, height * 0.65).toFixed(1));
-  const lowY = Number((baseY - lowH).toFixed(1));
-  const dur = (1.0 + ((idx * 37) % 9) / 10).toFixed(1);
-  const begin = `-${(idx * 0.17).toFixed(2)}s`;
-  return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}" fill="${fill}">
-      <animate attributeName="height" values="${height};${lowH};${height}" dur="${dur}s" begin="${begin}" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" />
-      <animate attributeName="y" values="${y};${lowY};${y}" dur="${dur}s" begin="${begin}" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" />
-    </rect>`;
+
+  let cloudMarkup = '';
+  if (scene !== 'clear_night') {
+    const cloudColor = isOvercast ? '#94a3b8' : '#f8fafc';
+    const cloudShadow = isOvercast ? '#64748b' : '#cbd5e1';
+    cloudMarkup = `
+      <g shape-rendering="crispEdges">
+        <rect x="54" y="100" width="44" height="12" fill="${cloudColor}" />
+        <rect x="62" y="92" width="24" height="8" fill="${cloudColor}" />
+        <rect x="54" y="112" width="44" height="4" fill="${cloudShadow}" />
+        <animateTransform attributeName="transform" type="translate" values="-20 0;160 0;-20 0" dur="28s" repeatCount="indefinite" />
+      </g>`;
+    if (scene === 'partly_cloudy_day' || scene === 'cloudy' || scene === 'rain' || scene === 'thunderstorm') {
+      cloudMarkup += `
+      <g shape-rendering="crispEdges">
+        <rect x="128" y="122" width="52" height="14" fill="${cloudColor}" />
+        <rect x="138" y="114" width="28" height="8" fill="${cloudColor}" />
+        <rect x="128" y="136" width="52" height="4" fill="${cloudShadow}" />
+        <animateTransform attributeName="transform" type="translate" values="30 0;-110 0;30 0" dur="34s" repeatCount="indefinite" />
+      </g>`;
+    }
+  }
+
+  let precip = '';
+  if (scene === 'rain' || scene === 'thunderstorm') {
+    const drops = [66, 94, 122, 156, 184, 210]
+      .map(
+        (dx, idx) => `
+        <rect x="${dx}" y="110" width="3" height="10" fill="#93c5fd">
+          <animate attributeName="y" values="80;224" dur="${(0.8 + (idx % 3) * 0.2).toFixed(1)}s" begin="-${(idx * 0.21).toFixed(2)}s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0;0.9;0.9;0" dur="${(0.8 + (idx % 3) * 0.2).toFixed(1)}s" begin="-${(idx * 0.21).toFixed(2)}s" repeatCount="indefinite" />
+        </rect>`
+      )
+      .join('');
+    precip = drops;
+    if (scene === 'thunderstorm') {
+      precip += `<rect x="50" y="70" width="180" height="156" fill="#fef08a" opacity="0">
+        <animate attributeName="opacity" values="0;0;0.35;0;0;0" keyTimes="0;0.82;0.85;0.88;0.9;1" dur="5s" repeatCount="indefinite" />
+      </rect>`;
+    }
+  } else if (scene === 'fog') {
+    precip = `
+      <rect x="50" y="160" width="180" height="16" fill="#cbd5e1" opacity="0.28">
+        <animate attributeName="opacity" values="0.2;0.38;0.2" dur="6s" repeatCount="indefinite" />
+      </rect>
+      <rect x="50" y="192" width="180" height="20" fill="#cbd5e1" opacity="0.35" />`;
+  }
+
+  return `${skyBands}${celestial}${cloudMarkup}${precip}`;
 }
 
-function renderCreamCardChrome({ id, width = 860, height, title }) {
-  return `
+function renderPixelRoomSvg(data) {
+  const width = 860;
+  const height = 480;
+
+  // Vertical striped navy wall
+  const stripeW = 34;
+  const wallStripes = Array.from({ length: Math.ceil(width / stripeW) }, (_, i) => {
+    const fill = i % 2 === 0 ? '#131b2b' : '#182236';
+    return `<rect x="${i * stripeW}" y="0" width="${stripeW}" height="380" fill="${fill}" />`;
+  }).join('');
+
+  // Horizontal wooden floor planks
+  const plankColors = ['#3a2518', '#332014', '#40291b', '#2e1c11', '#382417'];
+  const floorPlanks = plankColors
+    .map((col, idx) => {
+      const py = 386 + idx * 19;
+      const seamX = ((idx * 173 + 90) % 400) + 60;
+      return `
+        <rect x="0" y="${py}" width="${width}" height="19" fill="${col}" />
+        <line x1="0" y1="${py}" x2="${width}" y2="${py}" stroke="#23140c" stroke-width="2" />
+        <line x1="${seamX}" y1="${py}" x2="${seamX}" y2="${py + 19}" stroke="#23140c" stroke-width="2" />
+        <line x1="${seamX + 380}" y1="${py}" x2="${seamX + 380}" y2="${py + 19}" stroke="#23140c" stroke-width="2" />`;
+    })
+    .join('');
+
+  // Full name sign at top centre — auto-shrink pixelSize so full name fits without truncation
+  const signX = 236;
+  const signW = 388;
+  const signY = 26;
+  const signH = 54;
+  const fullName = data.name || data.username;
+  const nameCols = measurePixelTextCols(fullName);
+  let namePx = 3;
+  for (const candidate of [4, 3, 2.5, 2, 1.5]) {
+    if (nameCols * candidate <= signW - 28) {
+      namePx = candidate;
+      break;
+    }
+  }
+  const nameY = signY + Math.round((signH - 7 * namePx) / 2);
+
+  // Upper shelf books (1 per top language, up to 6)
+  const books = data.topLanguages.slice(0, 6);
+  const bookHeights = [40, 34, 44, 36, 42, 32];
+  const bookEls = books
+    .map((lang, i) => {
+      const bw = 16;
+      const bh = bookHeights[i % bookHeights.length];
+      const bx = 646 + i * 20;
+      const by = 192 - bh;
+      const hi = shadeHex(lang.color, 0.25);
+      const sh = shadeHex(lang.color, -0.25);
+      return `
+        <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="${escapeXml(lang.color)}" />
+        <rect x="${bx}" y="${by}" width="4" height="${bh}" fill="${hi}" />
+        <rect x="${bx + 12}" y="${by}" width="4" height="${bh}" fill="${sh}" />
+        <rect x="${bx + 2}" y="${by + 6}" width="12" height="3" fill="#f0e8d4" opacity="0.65" />`;
+    })
+    .join('');
+
+  // Scrolling monitor commits (duplicated seamlessly inside clipped screen)
+  const commitLines = (data.commits.length ? data.commits : SAMPLE_DATA.commits).slice(0, 8);
+  const lineH = 14;
+  const listHeight = commitLines.length * lineH;
+  const allMonitorLines = [...commitLines, ...commitLines]
+    .map((line, i) => {
+      const ly = 150 + i * lineH;
+      return `<text x="330" y="${ly}" fill="#4ade80" font-family="${FONT_MONO}" font-size="9.5">${escapeXml(truncate(line, 33))}</text>`;
+    })
+    .join('');
+
+  // Potted plant pixel leaves
+  const plantLeaves = `
+    <g>
+      <!-- Center stem -->
+      <rect x="156" y="302" width="6" height="54" fill="#238636" />
+      <!-- Left & right pixel leaves -->
+      <rect x="132" y="318" width="24" height="10" fill="#2ea043" />
+      <rect x="128" y="314" width="12" height="6" fill="#3fb950" />
+      <rect x="162" y="308" width="26" height="10" fill="#2ea043" />
+      <rect x="174" y="304" width="14" height="6" fill="#3fb950" />
+      <rect x="138" y="294" width="18" height="10" fill="#3fb950" />
+      <rect x="162" y="330" width="20" height="8" fill="#238636" />
+      <rect x="134" y="336" width="22" height="8" fill="#238636" />
+      <animateTransform attributeName="transform" type="rotate" values="-2.2 159 356;2.2 159 356;-2.2 159 356" dur="4.2s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" />
+    </g>`;
+
+  // White mug steam wisps (3 animated puffs)
+  const steam = [0, 1, 2]
+    .map((idx) => {
+      const sx = 538 + idx * 6;
+      const begin = `${-(idx * 0.8).toFixed(1)}s`;
+      return `
+        <rect x="${sx}" y="266" width="4" height="4" fill="#e2e8f0">
+          <animate attributeName="y" values="268;242" dur="2.4s" begin="${begin}" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0;0.7;0" dur="2.4s" begin="${begin}" repeatCount="indefinite" />
+        </rect>`;
+    })
+    .join('');
+
+  // Sleeping cat floating pixel "z"s (3 staggered loops)
+  const floatingZs = [0, 1, 2]
+    .map((idx) => {
+      const zx = 738 + idx * 10;
+      const begin = `${-(idx * 1.0).toFixed(1)}s`;
+      const dur = '3.0s';
+      return `
+        <text x="${zx}" y="346" fill="#94a3b8" font-family="${FONT_MONO}" font-size="${10 + idx * 2}" font-weight="700">z
+          <animate attributeName="y" values="352;308" dur="${dur}" begin="${begin}" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0;0.85;0" dur="${dur}" begin="${begin}" repeatCount="indefinite" />
+        </text>`;
+    })
+    .join('');
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Pixel Room GitHub Hero for ${escapeXml(fullName)}">
   <defs>
-    <clipPath id="${id}-card-clip">
+    <clipPath id="pr-card-clip">
       <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" />
     </clipPath>
-    <linearGradient id="${id}-header-grad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="${COLORS.blue}" />
-      <stop offset="100%" stop-color="${COLORS.darkBlue}" />
-    </linearGradient>
-    <filter id="${id}-inner-shadow" x="-5%" y="-5%" width="110%" height="110%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.18" />
-    </filter>
-  </defs>
-  <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${COLORS.cream}" stroke="${COLORS.creamBorder}" stroke-width="1.5" />
-  <g clip-path="url(#${id}-card-clip)">
-    <rect x="1" y="1" width="${width - 2}" height="32" fill="url(#${id}-header-grad)" />
-    <line x1="1" y1="33" x2="${width - 1}" y2="33" stroke="${COLORS.darkBlue}" stroke-width="1" />
-    <text x="20" y="21" fill="#ffffff" font-family="${FONT_MONO}" font-size="11" font-weight="700" letter-spacing="1.8">${escapeXml(title)}</text>
-    <!-- Subtle inner highlight -->
-    <rect x="1.5" y="33.5" width="${width - 3}" height="${height - 35}" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1" />
-  </g>`;
-}
-
-function renderCassetteReel(cx, cy, dur, reverse = false) {
-  const fromAngle = reverse ? 360 : 0;
-  const toAngle = reverse ? 0 : 360;
-  const teeth = [0, 60, 120, 180, 240, 300]
-    .map((deg) => {
-      const rad = (deg * Math.PI) / 180;
-      const x1 = (cx + Math.cos(rad) * 8).toFixed(2);
-      const y1 = (cy + Math.sin(rad) * 8).toFixed(2);
-      const x2 = (cx + Math.cos(rad) * 16).toFixed(2);
-      const y2 = (cy + Math.sin(rad) * 16).toFixed(2);
-      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#161d26" stroke-width="2.6" stroke-linecap="round" />`;
-    })
-    .join('');
-
-  return `
-    <g>
-      <circle cx="${cx}" cy="${cy}" r="24" fill="#1b232e" stroke="#2d3a4c" stroke-width="1.2" />
-      <circle cx="${cx}" cy="${cy}" r="20" fill="#10151c" stroke="#232d3b" stroke-width="1" stroke-dasharray="3 2" />
-      <g>
-        <circle cx="${cx}" cy="${cy}" r="16.5" fill="#f0e9d8" stroke="#c8bfa8" stroke-width="1.2" />
-        ${teeth}
-        <circle cx="${cx}" cy="${cy}" r="7.5" fill="#0d1117" stroke="#2f74c0" stroke-width="1.5" />
-        <circle cx="${cx}" cy="${cy}" r="2.5" fill="#8fb8e8" />
-        <animateTransform
-          attributeName="transform"
-          type="rotate"
-          from="${fromAngle} ${cx} ${cy}"
-          to="${toAngle} ${cx} ${cy}"
-          dur="${dur}"
-          repeatCount="indefinite"
-        />
-      </g>
-    </g>`;
-}
-
-function renderMixtapeSvg(data) {
-  const width = 860;
-  const height = 506;
-  const topLang = (data.languages[0]?.name || 'TypeScript').toUpperCase();
-  const topRepo = data.repos[0] || SAMPLE_DATA.repos[0];
-  const tracks = data.repos.slice(0, 8);
-  const weeks = data.weeklyContributions.slice(-52);
-  const maxWeek = Math.max(1, ...weeks);
-
-  // Cassette coordinates (Left card area: x=24..424, y=24..280)
-  const screwPositions = [
-    [36, 36],
-    [412, 36],
-    [36, 268],
-    [412, 268],
-  ];
-  const screws = screwPositions
-    .map(
-      ([sx, sy]) => `
-      <circle cx="${sx}" cy="${sy}" r="4.5" fill="#10151c" stroke="#303d4f" stroke-width="1" />
-      <line x1="${sx - 2.3}" y1="${sy}" x2="${sx + 2.3}" y2="${sy}" stroke="#4b5a70" stroke-width="1" />
-      <line x1="${sx}" y1="${sy - 2.3}" x2="${sx}" y2="${sy + 2.3}" stroke="#4b5a70" stroke-width="1" />`
-    )
-    .join('');
-
-  // Tracklist rows (Right area: x=452..836)
-  const trackRows = tracks
-    .map((repo, i) => {
-      const y = 60 + i * 36;
-      const num = String(i + 1).padStart(2, '0');
-      const isFirst = i === 0;
-      const rowBg = isFirst
-        ? `<rect x="452" y="${y}" width="384" height="31" rx="6" fill="#162233" stroke="${COLORS.blue}" stroke-opacity="0.7" stroke-width="1" />
-           <rect x="452" y="${y + 5}" width="3" height="21" rx="1.5" fill="${COLORS.lightBlue}" />`
-        : `<rect x="452" y="${y}" width="384" height="31" rx="6" fill="#111720" fill-opacity="0.55" />`;
-
-      return `
-      <g>
-        ${rowBg}
-        <text x="466" y="${y + 20}" fill="${isFirst ? COLORS.lightBlue : '#6e7681'}" font-family="${FONT_MONO}" font-size="11.5" font-weight="${isFirst ? '700' : '500'}">${num}</text>
-        <rect x="492" y="${y + 10.5}" width="10" height="10" rx="2.2" fill="${escapeXml(repo.languageColor)}" />
-        <text x="510" y="${y + 20}" fill="${isFirst ? COLORS.textLight : '#c9d1d9'}" font-family="${FONT_SANS}" font-size="12.5" font-weight="${isFirst ? '700' : '500'}">${escapeXml(truncate(repo.name, 26))}</text>
-        <text x="824" y="${y + 20}" text-anchor="end" fill="${isFirst ? COLORS.cream : COLORS.lightBlue}" font-family="${FONT_MONO}" font-size="11.5" font-weight="600">★ ${repo.stars}</text>
-      </g>`;
-    })
-    .join('');
-
-  // 52-week equalizer bars across x=24..836 (width 812)
-  const eqBaseY = 478;
-  const eqMaxH = 58;
-  const barW = 11;
-  const barGap = 4.7;
-  const eqStartX = 24;
-
-  const eqBars = weeks
-    .map((val, idx) => {
-      const bx = (eqStartX + idx * (barW + barGap)).toFixed(2);
-      const ratio = val / maxWeek;
-      const bh = val === 0 ? 4 : Math.max(7, Math.round(ratio * eqMaxH));
-      let fill = '#1a2330';
-      if (val > 0) {
-        if (ratio >= 0.72) fill = COLORS.lightBlue;
-        else if (ratio >= 0.35) fill = COLORS.blue;
-        else fill = COLORS.darkBlue;
-      }
-      return renderEqualizerBar({
-        x: bx,
-        width: barW,
-        baseY: eqBaseY,
-        height: bh,
-        rx: 2,
-        fill,
-        idx,
-        animated: val > 0,
-        minBounceHeight: 4,
-      });
-    })
-    .join('');
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Mixtape GitHub Profile Hero for ${escapeXml(data.name)}">
-  <defs>
-    <linearGradient id="mx-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0f151e" />
-      <stop offset="100%" stop-color="${COLORS.bgDeep}" />
-    </linearGradient>
-    <linearGradient id="mx-blue-strip" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="${COLORS.blue}" />
-      <stop offset="100%" stop-color="${COLORS.darkBlue}" />
-    </linearGradient>
-    <clipPath id="mx-label-clip">
-      <rect x="44" y="42" width="360" height="172" rx="8" />
+    <clipPath id="pr-win-clip">
+      <rect x="50" y="70" width="180" height="156" />
     </clipPath>
-    <clipPath id="mx-avatar-clip">
-      <circle cx="369" cy="101" r="18.5" />
+    <clipPath id="pr-screen-clip">
+      <rect x="322" y="136" width="214" height="106" />
     </clipPath>
+    <radialGradient id="pr-lamp-glow" cx="272" cy="248" r="145" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffd466" stop-opacity="0.22" />
+      <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="pr-vignette" cx="50%" cy="48%" r="68%">
+      <stop offset="55%" stop-color="#000000" stop-opacity="0" />
+      <stop offset="100%" stop-color="#05070b" stop-opacity="0.42" />
+    </radialGradient>
   </defs>
 
-  <!-- Outer Dark Rounded Card -->
-  <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="12" fill="url(#mx-bg)" stroke="${COLORS.deckBorder}" stroke-width="1.5" />
-
-  <!-- Subtle deck header indicator -->
-  <circle cx="28" cy="14" r="2.2" fill="${COLORS.blue}" />
-  <circle cx="38" cy="14" r="2.2" fill="#2a3546" />
-  <circle cx="48" cy="14" r="2.2" fill="#2a3546" />
-
-  <!-- LEFT: Cassette Tape Illustration -->
-  <g>
-    <!-- Cassette Outer Shell -->
-    <rect x="24" y="24" width="400" height="256" rx="12" fill="${COLORS.cassetteBody}" stroke="${COLORS.cassetteBorder}" stroke-width="1.5" />
-    <rect x="27" y="27" width="394" height="250" rx="10" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="1" />
-    ${screws}
-
-    <!-- Cassette Cream & Blue Label -->
-    <g clip-path="url(#mx-label-clip)">
-      <rect x="44" y="42" width="360" height="172" fill="${COLORS.cream}" />
-      <!-- Blue Top Label Strip -->
-      <rect x="44" y="42" width="360" height="26" fill="url(#mx-blue-strip)" />
-      <text x="58" y="59" fill="#ffffff" font-family="${FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.6">SIDE A • ${escapeXml(topLang)}</text>
-      <text x="390" y="59" text-anchor="end" fill="#dcebff" font-family="${FONT_MONO}" font-size="9.5" font-weight="600" letter-spacing="1">C-90</text>
-
-      <!-- Cream Label Ruled Lines -->
-      <line x1="58" y1="102" x2="336" y2="102" stroke="${COLORS.beige}" stroke-width="1" />
-      <line x1="58" y1="126" x2="336" y2="126" stroke="${COLORS.beige}" stroke-width="1" />
-
-      <!-- Name & Subtitle -->
-      <text x="58" y="95" fill="${COLORS.inkDark}" font-family="${FONT_SANS}" font-size="16.5" font-weight="700">${escapeXml(truncate(data.name, 24))}</text>
-      <text x="58" y="119" fill="${COLORS.inkMuted}" font-family="${FONT_SANS}" font-size="12" font-weight="500">Greatest hits, ${data.year}</text>
-
-      <!-- Small Circular Avatar with Blue Ring (42px outer diameter, inside cream label) -->
-      <circle cx="369" cy="101" r="19.75" fill="${COLORS.cream}" stroke="${COLORS.blue}" stroke-width="2.5" />
-      <image href="${data.avatarDataUri}" x="350.5" y="82.5" width="37" height="37" clip-path="url(#mx-avatar-clip)" preserveAspectRatio="xMidYMid slice" />
+  <g clip-path="url(#pr-card-clip)">
+    <!-- Striped Navy Wall & Baseboard & Wooden Floor -->
+    <g shape-rendering="crispEdges">
+      ${wallStripes}
+      <rect x="0" y="372" width="${width}" height="14" fill="#4e3322" />
+      <rect x="0" y="372" width="${width}" height="3" fill="#68452f" />
+      <rect x="0" y="384" width="${width}" height="2" fill="#2a1a10" />
+      ${floorPlanks}
     </g>
 
-    <!-- Label subtle border -->
-    <rect x="44" y="42" width="360" height="172" rx="8" fill="none" stroke="${COLORS.creamBorder}" stroke-width="1" />
+    <!-- LEFT: Window with Live Open-Meteo Weather -->
+    <g shape-rendering="crispEdges">
+      <!-- Outer wooden frame -->
+      <rect x="36" y="56" width="208" height="184" fill="#5c3c28" />
+      <rect x="42" y="62" width="196" height="172" fill="#3a2518" />
+      <!-- Weather inside glass -->
+      <g clip-path="url(#pr-win-clip)">
+        ${renderWeatherScene(data.weatherScene)}
+        <polygon points="58,76 86,76 58,108" fill="#ffffff" opacity="0.1" />
+        <polygon points="154,160 182,160 154,192" fill="#ffffff" opacity="0.08" />
+      </g>
+      <!-- Window 2x2 mullions -->
+      <rect x="137" y="70" width="6" height="156" fill="#111722" />
+      <rect x="50" y="145" width="180" height="6" fill="#111722" />
+      <!-- Windowsill -->
+      <rect x="26" y="236" width="228" height="12" fill="#6d4831" />
+      <rect x="26" y="246" width="228" height="4" fill="#3b2619" />
+      <!-- Small wall shelf under window -->
+      <rect x="74" y="268" width="132" height="10" fill="#5c3c28" />
+      <rect x="86" y="278" width="8" height="8" fill="#3b2619" />
+      <rect x="186" y="278" width="8" height="8" fill="#3b2619" />
+    </g>
 
-    <!-- Dark Tape Window with Two Spinning Reels -->
-    <rect x="74" y="136" width="300" height="66" rx="33" fill="#0b0f15" stroke="#283344" stroke-width="1.5" />
-    <!-- Center Magnetic Tape Viewing Window -->
-    <rect x="168" y="150" width="112" height="38" rx="4" fill="#06090e" stroke="#212b3a" stroke-width="1" />
-    <line x1="176" y1="169" x2="272" y2="169" stroke="#2f74c0" stroke-opacity="0.45" stroke-width="2" />
-    <line x1="196" y1="154" x2="196" y2="160" stroke="#475569" stroke-width="1" />
-    <line x1="224" y1="154" x2="224" y2="162" stroke="#64748b" stroke-width="1" />
-    <line x1="252" y1="154" x2="252" y2="160" stroke="#475569" stroke-width="1" />
-    <text x="224" y="182" text-anchor="middle" fill="#64748b" font-family="${FONT_MONO}" font-size="7.5" letter-spacing="1.2">100   50   0</text>
+    <!-- LEFT FLOOR: Potted Green Plant -->
+    <g shape-rendering="crispEdges">
+      ${plantLeaves}
+      <!-- Pot -->
+      <rect x="136" y="354" width="46" height="8" fill="#b06136" />
+      <rect x="140" y="362" width="38" height="40" fill="#8c4a27" />
+      <rect x="140" y="362" width="8" height="40" fill="#a2572e" />
+      <rect x="170" y="362" width="8" height="40" fill="#6e391c" />
+      <rect x="136" y="400" width="46" height="4" fill="#23140c" opacity="0.45" />
+    </g>
 
-    ${renderCassetteReel(132, 169, '5.5s', false)}
-    ${renderCassetteReel(316, 169, '5.5s', false)}
+    <!-- TOP CENTRE: Cream Pixel Name Sign -->
+    <g shape-rendering="crispEdges">
+      <rect x="${signX + 36}" y="0" width="4" height="${signY}" fill="#2b3340" />
+      <rect x="${signX + signW - 40}" y="0" width="4" height="${signY}" fill="#2b3340" />
+      <rect x="${signX}" y="${signY}" width="${signW}" height="${signH}" fill="#171c24" />
+      <rect x="${signX + 4}" y="${signY + 4}" width="${signW - 8}" height="${signH - 8}" fill="${COLORS.cream}" />
+      <rect x="${signX + 4}" y="${signY + signH - 8}" width="${signW - 8}" height="4" fill="#d5cbb2" />
+      ${renderPixelText({
+        text: fullName,
+        x: signX + signW / 2,
+        y: nameY,
+        pixelSize: namePx,
+        fill: '#181c22',
+        align: 'center',
+      })}
+    </g>
 
-    <!-- Bottom Cassette Trapezoid Bridge -->
-    <path d="M 94 280 L 110 236 L 338 236 L 354 280 Z" fill="#10151c" stroke="#293547" stroke-width="1.3" />
-    <circle cx="140" cy="262" r="5" fill="#090d12" stroke="#2b3749" stroke-width="1" />
-    <circle cx="308" cy="262" r="5" fill="#090d12" stroke="#2b3749" stroke-width="1" />
-    <rect x="196" y="256" width="56" height="12" rx="3" fill="#090d12" stroke="#263142" stroke-width="1" />
-    <circle cx="170" cy="264" r="2.5" fill="#475569" />
-    <circle cx="278" cy="264" r="2.5" fill="#475569" />
+    <!-- RIGHT: Round Wall Clock with Animated Hands -->
+    <g>
+      <circle cx="718" cy="76" r="32" fill="#181f2c" stroke="#2d3748" stroke-width="3" />
+      <circle cx="718" cy="76" r="25" fill="${COLORS.cream}" />
+      <!-- Clock hour markers -->
+      <rect x="716.5" y="54" width="3" height="5" fill="#4b5563" />
+      <rect x="716.5" y="93" width="3" height="5" fill="#4b5563" />
+      <rect x="696" y="74.5" width="5" height="3" fill="#4b5563" />
+      <rect x="735" y="74.5" width="5" height="3" fill="#4b5563" />
+      <!-- Hour hand -->
+      <line x1="718" y1="76" x2="718" y2="61" stroke="#181c22" stroke-width="3" stroke-linecap="square">
+        <animateTransform attributeName="transform" type="rotate" from="310 718 76" to="670 718 76" dur="720s" repeatCount="indefinite" />
+      </line>
+      <!-- Minute hand -->
+      <line x1="718" y1="76" x2="718" y2="55" stroke="#2f74c0" stroke-width="2.2" stroke-linecap="square">
+        <animateTransform attributeName="transform" type="rotate" from="50 718 76" to="410 718 76" dur="60s" repeatCount="indefinite" />
+      </line>
+      <circle cx="718" cy="76" r="3" fill="#181c22" />
+    </g>
+
+    <!-- RIGHT: Two Wall Shelves + Top Language Books -->
+    <g shape-rendering="crispEdges">
+      <!-- Upper shelf + books -->
+      ${bookEls}
+      <!-- Small framed/stacked pixel item on right end of upper shelf -->
+      <rect x="776" y="168" width="24" height="24" fill="#2d3748" />
+      <rect x="780" y="172" width="16" height="16" fill="#3fb950" />
+      <rect x="784" y="176" width="8" height="8" fill="#f0e8d4" />
+
+      <rect x="632" y="192" width="184" height="10" fill="#68452f" />
+      <rect x="632" y="200" width="184" height="4" fill="#3e2719" />
+      <rect x="648" y="204" width="8" height="8" fill="#2b1b11" />
+      <rect x="792" y="204" width="8" height="8" fill="#2b1b11" />
+
+      <!-- Lower shelf -->
+      <rect x="632" y="286" width="184" height="10" fill="#68452f" />
+      <rect x="632" y="294" width="184" height="4" fill="#3e2719" />
+      <rect x="648" y="298" width="8" height="8" fill="#2b1b11" />
+      <rect x="792" y="298" width="8" height="8" fill="#2b1b11" />
+    </g>
+
+    <!-- CENTRE: Warm Lamp Glow -->
+    <circle cx="272" cy="248" r="145" fill="url(#pr-lamp-glow)" />
+
+    <!-- CENTRE: Wooden Desk, Lamp, Monitor, Mug -->
+    <g shape-rendering="crispEdges">
+      <!-- Desk legs & frame -->
+      <rect x="262" y="312" width="18" height="96" fill="#4b3121" />
+      <rect x="572" y="312" width="18" height="96" fill="#4b3121" />
+      <rect x="280" y="312" width="292" height="12" fill="#3d271a" />
+      <!-- Desktop -->
+      <rect x="244" y="296" width="364" height="16" fill="#6d4831" />
+      <rect x="244" y="296" width="364" height="4" fill="#82573d" />
+      <rect x="244" y="310" width="364" height="4" fill="#4b3121" />
+
+      <!-- Desk Lamp -->
+      <rect x="256" y="290" width="28" height="6" fill="#2b3340" />
+      <rect x="266" y="254" width="6" height="36" fill="#4b5563" />
+      <rect x="266" y="248" width="16" height="6" fill="#4b5563" />
+      <rect x="272" y="238" width="22" height="14" fill="#ffd466" />
+      <rect x="276" y="234" width="14" height="4" fill="#e5a93b" />
+
+      <!-- Monitor Stand & Bezel -->
+      <rect x="386" y="288" width="86" height="8" fill="#2d3646" />
+      <rect x="418" y="268" width="22" height="20" fill="#232b38" />
+      <rect x="312" y="126" width="234" height="142" fill="#242d3b" />
+      <rect x="316" y="130" width="226" height="134" fill="#18202c" />
+      <rect x="322" y="136" width="214" height="122" fill="#090f16" />
+    </g>
+
+    <!-- Monitor Scrolling Commit Feed (clipped to screen) -->
+    <g clip-path="url(#pr-screen-clip)">
+      <g>
+        ${allMonitorLines}
+        <animateTransform attributeName="transform" type="translate" from="0 0" to="0 -${listHeight}" dur="16s" repeatCount="indefinite" />
+      </g>
+    </g>
+    <!-- Blinking terminal cursor on prompt line below scroll -->
+    <text x="328" y="253" fill="#3fb950" font-family="${FONT_MONO}" font-size="9.5" font-weight="700">&gt;</text>
+    <rect x="338" y="245" width="6" height="8" fill="#56d364">
+      <animate attributeName="opacity" values="1;1;0;0;1" dur="1s" repeatCount="indefinite" />
+    </rect>
+
+    <!-- White Mug + Animated Steam -->
+    <g shape-rendering="crispEdges">
+      <rect x="536" y="274" width="22" height="22" fill="#e6edf3" />
+      <rect x="558" y="279" width="6" height="12" fill="#cbd5e1" />
+      <rect x="558" y="282" width="3" height="6" fill="#182236" />
+      <rect x="539" y="274" width="16" height="3" fill="#6f4e37" />
+      ${steam}
+    </g>
+
+    <!-- Office Chair (tucked below monitor screen) -->
+    <g shape-rendering="crispEdges">
+      <rect x="404" y="274" width="52" height="38" fill="#252c37" />
+      <rect x="408" y="278" width="44" height="30" fill="#303947" />
+      <rect x="394" y="314" width="72" height="12" fill="#1e242e" />
+      <rect x="424" y="326" width="12" height="62" fill="#2b3340" />
+      <rect x="398" y="388" width="64" height="8" fill="#1f2630" />
+      <rect x="394" y="396" width="8" height="8" fill="#11161d" />
+      <rect x="426" y="396" width="8" height="8" fill="#11161d" />
+      <rect x="458" y="396" width="8" height="8" fill="#11161d" />
+    </g>
+
+    <!-- RIGHT FLOOR: Sleeping Orange Pixel Cat + Floating "z"s -->
+    <g shape-rendering="crispEdges">
+      <!-- Curled tail -->
+      <rect x="646" y="384" width="18" height="8" fill="#d97724" />
+      <rect x="640" y="376" width="10" height="8" fill="#eb9439" />
+      <!-- Cat body -->
+      <rect x="664" y="372" width="50" height="22" fill="#eb9439" />
+      <rect x="674" y="372" width="6" height="12" fill="#bf6b1d" />
+      <rect x="688" y="372" width="6" height="12" fill="#bf6b1d" />
+      <rect x="702" y="372" width="6" height="12" fill="#bf6b1d" />
+      <!-- Cat head & ears -->
+      <rect x="706" y="362" width="26" height="24" fill="#f0a34b" />
+      <rect x="708" y="354" width="6" height="8" fill="#eb9439" />
+      <rect x="724" y="354" width="6" height="8" fill="#eb9439" />
+      <!-- Closed sleeping eyes & nose -->
+      <rect x="712" y="372" width="5" height="2" fill="#3a2110" />
+      <rect x="723" y="372" width="5" height="2" fill="#3a2110" />
+      <rect x="719" y="378" width="3" height="3" fill="#e06c75" />
+    </g>
+    ${floatingZs}
+
+    <!-- Soft Dark Vignette -->
+    <rect x="0" y="0" width="${width}" height="${height}" fill="url(#pr-vignette)" />
   </g>
 
-  <!-- NOW PLAYING Line & Progress Bar -->
-  <g>
-    <rect x="24" y="294" width="400" height="62" rx="8" fill="#111720" stroke="#1e2734" stroke-width="1" />
-    <text x="38" y="313" fill="${COLORS.lightBlue}" font-family="${FONT_MONO}" font-size="10" font-weight="700" letter-spacing="1.4">▶ NOW PLAYING</text>
-
-    <!-- Primary language + Star count on top-right of NOW PLAYING -->
-    <circle cx="310" cy="309.5" r="4" fill="${escapeXml(topRepo.languageColor)}" />
-    <text x="319" y="313" fill="#c9d1d9" font-family="${FONT_MONO}" font-size="10.5" font-weight="600">${escapeXml(topRepo.language)}</text>
-    <text x="410" y="313" text-anchor="end" fill="${COLORS.cream}" font-family="${FONT_MONO}" font-size="11" font-weight="700">★ ${topRepo.stars}</text>
-
-    <!-- Top Repo Name -->
-    <text x="38" y="333" fill="${COLORS.textLight}" font-family="${FONT_SANS}" font-size="13.5" font-weight="700">${escapeXml(truncate(topRepo.name, 34))}</text>
-    <text x="410" y="333" text-anchor="end" fill="#6e7681" font-family="${FONT_MONO}" font-size="10">01:24 / 03:45</text>
-
-    <!-- Blue Progress Bar -->
-    <rect x="38" y="342" width="372" height="5" rx="2.5" fill="#1c2634" />
-    <rect x="38" y="342" width="236" height="5" rx="2.5" fill="${COLORS.blue}" />
-    <circle cx="274" cy="344.5" r="3.5" fill="${COLORS.lightBlue}" />
-  </g>
-
-  <!-- RIGHT: TRACKLIST 01..08 -->
-  <g>
-    <text x="454" y="39" fill="${COLORS.lightBlue}" font-family="${FONT_MONO}" font-size="11" font-weight="700" letter-spacing="1.8">TRACKLIST</text>
-    <text x="834" y="39" text-anchor="end" fill="#6e7681" font-family="${FONT_MONO}" font-size="10" letter-spacing="1">01–08 • BY STARS</text>
-    <line x1="452" y1="49" x2="836" y2="49" stroke="#212a38" stroke-width="1" />
-    ${trackRows}
-  </g>
-
-  <!-- BOTTOM: Full-Width 52-Week Equalizer -->
-  <g>
-    <line x1="24" y1="374" x2="836" y2="374" stroke="#1e2634" stroke-width="1" />
-    <text x="24" y="397" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="11">equalizer: 52 weeks of contributions • <tspan fill="${COLORS.lightBlue}" font-weight="700">${data.totalContributions} total</tspan></text>
-    <text x="836" y="397" text-anchor="end" fill="#6e7681" font-family="${FONT_MONO}" font-size="10">52W SPECTRUM</text>
-    ${eqBars}
-    <line x1="24" y1="482" x2="836" y2="482" stroke="#1b2432" stroke-width="1" />
-  </g>
+  <!-- Crisp outer dark card border -->
+  <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="none" stroke="${COLORS.border}" stroke-width="1.5" />
 </svg>`;
 }
 
-function renderLinerNotesSvg(data) {
+function renderAboutSvg(data) {
   const width = 860;
-  const height = 194;
-  const [bioLine1, bioLine2] = wrapTwoLines(data.bio, 66);
+  const height = 154;
+  const [bio1, bio2] = wrapLines(data.bio, 64, 2);
 
   const footerParts = [];
   if (data.location) footerParts.push(data.location);
@@ -806,176 +1478,229 @@ function renderLinerNotesSvg(data) {
   footerParts.push(`${data.publicRepos} repositories`);
   const footerLine = footerParts.join(' · ');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Liner Notes for ${escapeXml(data.name)}">
-  ${renderCreamCardChrome({ id: 'ln', width, height, title: 'LINER NOTES' })}
-  <defs>
-    <clipPath id="ln-avatar-clip">
-      <circle cx="766" cy="112" r="46" />
-    </clipPath>
-  </defs>
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="About ${escapeXml(data.name)}">
+  <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${COLORS.bgCard}" stroke="${COLORS.border}" stroke-width="1.5" />
 
-  <!-- Large Bold Name -->
-  <text x="26" y="74" fill="${COLORS.inkDark}" font-family="${FONT_SANS}" font-size="25" font-weight="700">${escapeXml(truncate(data.name, 36))}</text>
+  <text x="26" y="32" fill="${COLORS.green}" font-family="${FONT_MONO}" font-size="11.5" font-weight="700" letter-spacing="1.4">&gt; ABOUT</text>
+  <text x="26" y="64" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="22" font-weight="700">${escapeXml(truncate(data.name, 34))}</text>
+  <text x="26" y="89" fill="${COLORS.textSecondary}" font-family="${FONT_MONO}" font-size="12.5">${escapeXml(bio1)}</text>
+  <text x="26" y="108" fill="${COLORS.textSecondary}" font-family="${FONT_MONO}" font-size="12.5">${escapeXml(bio2 || '')}</text>
+  <text x="26" y="133" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="11.5">${escapeXml(footerLine)}</text>
 
-  <!-- Two-line Bio -->
-  <text x="26" y="102" fill="#2d333b" font-family="${FONT_SANS}" font-size="13.5" font-weight="400">${escapeXml(bioLine1)}</text>
-  <text x="26" y="123" fill="#2d333b" font-family="${FONT_SANS}" font-size="13.5" font-weight="400">${escapeXml(bioLine2)}</text>
-
-  <!-- Divider & Footer Line -->
-  <line x1="26" y1="143" x2="684" y2="143" stroke="${COLORS.beige}" stroke-width="1.2" />
-  <text x="26" y="166" fill="${COLORS.inkMuted}" font-family="${FONT_SANS}" font-size="12.5" font-weight="500">${escapeXml(footerLine)}</text>
-
-  <!-- Circular Avatar on Right with Blue Border -->
-  <circle cx="766" cy="112" r="50" fill="${COLORS.beige}" stroke="${COLORS.blue}" stroke-width="3.5" />
-  <image href="${data.avatarDataUri}" x="720" y="66" width="92" height="92" clip-path="url(#ln-avatar-clip)" preserveAspectRatio="xMidYMid slice" />
+  <!-- Pixel-art square avatar with crisp white pixel border -->
+  <g shape-rendering="crispEdges">
+    <rect x="742" y="28" width="94" height="94" fill="#f0f6fc" />
+    <rect x="746" y="32" width="86" height="86" fill="#0d1117" />
+  </g>
+  <image href="${data.avatarDataUri}" x="748" y="34" width="82" height="82" image-rendering="pixelated" preserveAspectRatio="xMidYMid slice" />
 </svg>`;
 }
 
-function renderSideBSvg(data) {
+function renderStatsSvg(data) {
   const width = 860;
-  const tracks = data.repos.slice(0, 6);
-  const rowH = 46;
-  const startY = 40;
-  const height = startY + tracks.length * rowH + 10;
+  const height = 94;
+  const items = [
+    { value: String(data.totalCommits), label: 'COMMITS' },
+    { value: String(data.totalPRs), label: 'PULL REQS' },
+    { value: String(data.totalStars), label: 'STARS' },
+    { value: `${data.longestStreak}D`, label: 'BEST STREAK' },
+  ];
 
-  const rows = tracks
-    .map((repo, i) => {
-      const y = startY + i * rowH;
-      const num = String(i + 1).padStart(2, '0');
-      const divider =
-        i < tracks.length - 1
-          ? `<line x1="22" y1="${y + rowH}" x2="838" y2="${y + rowH}" stroke="${COLORS.beige}" stroke-width="1" />`
-          : '';
+  const cols = items
+    .map((item, idx) => {
+      const cx = 28 + idx * 208;
       return `
       <g>
-        <text x="24" y="${y + 28}" fill="${COLORS.darkBlue}" font-family="${FONT_MONO}" font-size="12" font-weight="700">${num}</text>
-        <rect x="54" y="${y + 18}" width="11" height="11" rx="2.5" fill="${escapeXml(repo.languageColor)}" />
-        <text x="76" y="${y + 28}" fill="${COLORS.inkDark}" font-family="${FONT_SANS}" font-size="13.5" font-weight="700">${escapeXml(truncate(repo.name, 26))}</text>
-        <text x="286" y="${y + 28}" fill="${COLORS.inkMuted}" font-family="${FONT_SANS}" font-size="12.5">${escapeXml(truncate(repo.description, 53))}</text>
-        <text x="834" y="${y + 28}" text-anchor="end" fill="${COLORS.darkBlue}" font-family="${FONT_MONO}" font-size="12.5" font-weight="700">★ ${repo.stars}</text>
-        ${divider}
+        ${renderPixelText({ text: item.value, x: cx, y: 20, pixelSize: 3.5, fill: COLORS.textPrimary })}
+        ${renderPixelText({ text: item.label, x: cx, y: 58, pixelSize: 2, fill: COLORS.textMuted })}
       </g>`;
     })
     .join('');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Side B Top Tracks">
-  ${renderCreamCardChrome({ id: 'sb', width, height, title: 'SIDE B • THE TRACKS' })}
-  ${rows}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="GitHub Stats">
+  <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${COLORS.bgCard}" stroke="${COLORS.border}" stroke-width="1.5" />
+  ${cols}
 </svg>`;
 }
 
-function renderGenresSvg(data) {
+function renderProjectsHeadingSvg() {
   const width = 860;
-  const langs = data.languages.slice(0, 5);
-  const rowH = 38;
-  const startY = 48;
-  const height = startY + langs.length * rowH + 14;
+  const height = 46;
+  // Green pixel ">" chevron + pixel text "PROJECTS" + dashed trailing line
+  const chevron = `
+    <g shape-rendering="crispEdges" fill="${COLORS.green}">
+      <rect x="4" y="13" width="3" height="3" />
+      <rect x="7" y="16" width="3" height="3" />
+      <rect x="10" y="19" width="3" height="3" />
+      <rect x="13" y="22" width="3" height="3" />
+      <rect x="10" y="25" width="3" height="3" />
+      <rect x="7" y="28" width="3" height="3" />
+      <rect x="4" y="31" width="3" height="3" />
+    </g>`;
 
-  const totalSquares = 25;
-  const sqSize = 17;
-  const sqGap = 7;
-  const barStartX = 176;
-
-  const rows = langs
-    .map((lang, i) => {
-      const y = startY + i * rowH;
-      const filledCount =
-        lang.percent > 0 ? Math.max(1, Math.min(totalSquares, Math.round((lang.percent / 100) * totalSquares))) : 0;
-
-      const squares = Array.from({ length: totalSquares }, (_, idx) => {
-        const sx = barStartX + idx * (sqSize + sqGap);
-        const fill = idx < filledCount ? lang.color : COLORS.beige;
-        return `<rect x="${sx}" y="${y + 6}" width="${sqSize}" height="${sqSize}" rx="2.5" fill="${escapeXml(fill)}" />`;
-      }).join('');
-
-      return `
-      <g>
-        <rect x="26" y="${y + 8.5}" width="12" height="12" rx="2.5" fill="${escapeXml(lang.color)}" />
-        <text x="48" y="${y + 19}" fill="${COLORS.inkDark}" font-family="${FONT_SANS}" font-size="13.5" font-weight="700">${escapeXml(truncate(lang.name, 14))}</text>
-        ${squares}
-        <text x="834" y="${y + 19}" text-anchor="end" fill="${COLORS.inkDark}" font-family="${FONT_MONO}" font-size="13" font-weight="700">${lang.percent}%</text>
-      </g>`;
-    })
-    .join('');
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Language Genres Breakdown">
-  ${renderCreamCardChrome({ id: 'gn', width, height, title: 'GENRES' })}
-  ${rows}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Projects Heading">
+  ${chevron}
+  ${renderPixelText({ text: 'PROJECTS', x: 28, y: 13, pixelSize: 3, fill: COLORS.green })}
+  <line x1="186" y1="24" x2="856" y2="24" stroke="#263140" stroke-width="2" stroke-dasharray="5 5" />
 </svg>`;
 }
 
-function renderEqualizerSvg(data) {
-  const width = 860;
-  const height = 220;
-  const weeks = data.weeklyContributions.slice(-26);
-  const maxWeek = Math.max(1, ...weeks);
+/**
+ * Procedurally generates a symmetric 8x8 "space-invader" sprite from a seeded hash
+ * of the repo name so every repository has a unique, recognizable pixel avatar.
+ */
+function renderSpaceInvaderSprite(repoName, baseColor) {
+  let seed = hashSeed(repoName);
+  const nextBit = () => {
+    seed = (seed ^ (seed << 13)) >>> 0;
+    seed = (seed ^ (seed >>> 17)) >>> 0;
+    seed = (seed ^ (seed << 5)) >>> 0;
+    return (seed & 0xffff) / 0xffff;
+  };
 
-  const baseY = 176;
-  const maxH = 108;
-  const barW = 14;
-  const barGap = 6;
-  const startX = 28;
+  const light = shadeHex(baseColor, 0.36);
+  const dark = shadeHex(baseColor, -0.22);
+  const px = 7;
+  const startX = 20;
+  const startY = 47;
+  const rects = [];
 
-  // Subtle horizontal gridlines behind 26-bar chart
-  const gridLines = [0.25, 0.5, 0.75, 1]
-    .map((f) => {
-      const gy = (baseY - f * maxH).toFixed(1);
-      return `<line x1="${startX}" y1="${gy}" x2="${startX + 26 * barW + 25 * barGap}" y2="${gy}" stroke="#e3dac5" stroke-width="1" />`;
-    })
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 4; col++) {
+      // Higher density in middle rows so the sprite forms a cohesive creature
+      const edgeBias = row === 0 || row === 7 ? 0.35 : col === 0 ? 0.42 : 0.68;
+      const on = nextBit() < edgeBias;
+      if (!on) continue;
+
+      const tone = row <= 1 ? light : row >= 6 ? dark : baseColor;
+      const lx = startX + col * px;
+      const rx = startX + (7 - col) * px;
+      const py = startY + row * px;
+
+      rects.push(`<rect x="${lx}" y="${py}" width="${px}" height="${px}" fill="${tone}" />`);
+      rects.push(`<rect x="${rx}" y="${py}" width="${px}" height="${px}" fill="${tone}" />`);
+    }
+  }
+
+  // Add bright pixel eyes on row 2 for personality
+  rects.push(`<rect x="${startX + 2 * px}" y="${startY + 2 * px}" width="${px}" height="${px}" fill="#f0f6fc" />`);
+  rects.push(`<rect x="${startX + 5 * px}" y="${startY + 2 * px}" width="${px}" height="${px}" fill="#f0f6fc" />`);
+
+  return rects.join('');
+}
+
+function renderProjectCardSvg(repo, index) {
+  const width = 420;
+  const height = 152;
+  const lines = wrapLines(repo.description, 36, 3);
+  const tileBg = shadeHex(repo.languageColor, -0.72);
+  const tileBorder = shadeHex(repo.languageColor, -0.35);
+  const spriteRects = renderSpaceInvaderSprite(repo.name, repo.languageColor);
+  const bobBegin = `-${(index * 0.45).toFixed(2)}s`;
+
+  const descMarkup = lines
+    .map(
+      (line, i) =>
+        `<text x="114" y="${62 + i * 17}" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="11.5">${escapeXml(line)}</text>`
+    )
     .join('');
 
-  const bars = weeks
-    .map((val, idx) => {
-      const bx = startX + idx * (barW + barGap);
-      const ratio = val / maxWeek;
-      const bh = val === 0 ? 5 : Math.max(10, Math.round(ratio * maxH));
-      let fill = COLORS.beige;
-      if (val > 0) {
-        if (ratio >= 0.72) fill = COLORS.darkBlue;
-        else if (ratio >= 0.36) fill = COLORS.blue;
-        else fill = COLORS.lightBlue;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Project ${escapeXml(repo.name)}">
+  <!-- Card background with subtle breathing border -->
+  <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${COLORS.bgCard}" stroke="${COLORS.borderBright}" stroke-width="1.5">
+    <animate attributeName="stroke-opacity" values="0.55;1;0.55" dur="3.6s" begin="${bobBegin}" repeatCount="indefinite" />
+  </rect>
+
+  <!-- Left: 64x64-style procedural pixel sprite on tinted tile -->
+  <rect x="14" y="40" width="76" height="76" rx="8" fill="${tileBg}" stroke="${tileBorder}" stroke-width="1.5" />
+  <g shape-rendering="crispEdges">
+    ${spriteRects}
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -1.5;0 0" dur="2.2s" begin="${bobBegin}" repeatCount="indefinite" />
+  </g>
+
+  <!-- Right: Repo Name, 3-line Description, Footer -->
+  <text x="114" y="38" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="14" font-weight="700">${escapeXml(truncate(repo.name, 28))}</text>
+  ${descMarkup}
+
+  <!-- Bottom Left: Green Star Count -->
+  <text x="114" y="132" fill="${COLORS.green}" font-family="${FONT_MONO}" font-size="12" font-weight="700">★ ${repo.stars}</text>
+
+  <!-- Bottom Right: Language Dot + Name -->
+  <circle cx="322" cy="128" r="4.5" fill="${escapeXml(repo.languageColor)}" />
+  <text x="402" y="132" text-anchor="end" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="11.5">${escapeXml(truncate(repo.language, 12))}</text>
+</svg>`;
+}
+
+function renderActivitySvg(data) {
+  const width = 860;
+  const height = 224;
+  const weeks = data.calendarWeeks.slice(-26);
+  const maxDay = Math.max(
+    1,
+    ...weeks.flatMap((w) => (w.contributionDays || []).map((d) => d.contributionCount || 0))
+  );
+
+  const cellSize = 14;
+  const cellGap = 4;
+  const startX = 26;
+  const startY = 50;
+
+  const levels = ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'];
+
+  const cells = [];
+  let animIdx = 0;
+  for (let col = 0; col < weeks.length; col++) {
+    const days = weeks[col].contributionDays || [];
+    for (let row = 0; row < 7; row++) {
+      const count = days[row]?.contributionCount || 0;
+      const cx = startX + col * (cellSize + cellGap);
+      const cy = startY + row * (cellSize + cellGap);
+
+      let lvl = 0;
+      if (count > 0) {
+        const ratio = count / maxDay;
+        if (ratio >= 0.75) lvl = 4;
+        else if (ratio >= 0.5) lvl = 3;
+        else if (ratio >= 0.25) lvl = 2;
+        else lvl = 1;
       }
-      return renderEqualizerBar({
-        x: bx,
-        width: barW,
-        baseY,
-        height: bh,
-        rx: 2.5,
-        fill,
-        idx,
-        animated: val > 0,
-        minBounceHeight: 6,
-      });
-    })
-    .join('');
 
-  const chartRightX = startX + 26 * barW + 25 * barGap;
+      if (count > 0) {
+        const dur = (1.8 + (animIdx % 5) * 0.35).toFixed(2);
+        const begin = `-${(animIdx * 0.27).toFixed(2)}s`;
+        animIdx++;
+        cells.push(
+          `<rect x="${cx}" y="${cy}" width="${cellSize}" height="${cellSize}" rx="2" fill="${levels[lvl]}">
+            <animate attributeName="opacity" values="0.62;1;0.62" dur="${dur}s" begin="${begin}" repeatCount="indefinite" />
+          </rect>`
+        );
+      } else {
+        cells.push(
+          `<rect x="${cx}" y="${cy}" width="${cellSize}" height="${cellSize}" rx="2" fill="${levels[0]}" />`
+        );
+      }
+    }
+  }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="26 Week Equalizer and Streaks">
-  ${renderCreamCardChrome({ id: 'eq', width, height, title: 'EQUALIZER • 26 WEEKS' })}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="26 Week GitHub Activity">
+  <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${COLORS.bgCard}" stroke="${COLORS.border}" stroke-width="1.5" />
+  <text x="26" y="32" fill="${COLORS.green}" font-family="${FONT_MONO}" font-size="11.5" font-weight="700" letter-spacing="1.4">&gt; ACTIVITY</text>
 
-  <!-- Left: 26-bar weekly contribution chart -->
-  ${gridLines}
-  ${bars}
-  <line x1="${startX}" y1="${baseY + 2}" x2="${chartRightX}" y2="${baseY + 2}" stroke="${COLORS.creamBorder}" stroke-width="1.2" />
-  <text x="${startX}" y="197" fill="${COLORS.inkMuted}" font-family="${FONT_MONO}" font-size="10">26 weeks ago</text>
-  <text x="${chartRightX}" y="197" text-anchor="end" fill="${COLORS.inkMuted}" font-family="${FONT_MONO}" font-size="10">this week</text>
+  <!-- 26x7 Contribution Grid -->
+  <g shape-rendering="crispEdges">
+    ${cells.join('')}
+  </g>
 
-  <!-- Vertical divider -->
-  <line x1="572" y1="50" x2="572" y2="198" stroke="${COLORS.beige}" stroke-width="1.5" />
-
-  <!-- Right: Three stats -->
+  <!-- Right: Stacked Streak & Yearly Stats -->
   <g>
-    <text x="598" y="68" fill="${COLORS.inkMuted}" font-family="${FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.2">ON REPEAT</text>
-    <text x="598" y="90" fill="${COLORS.inkDark}" font-family="${FONT_SANS}" font-size="20" font-weight="700">${data.currentStreak} days</text>
-    <line x1="598" y1="102" x2="834" y2="102" stroke="${COLORS.beige}" stroke-width="1" />
+    <text x="536" y="64" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1">CURRENT STREAK</text>
+    <text x="536" y="88" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="19" font-weight="700">${data.currentStreak} ${data.currentStreak === 1 ? 'day' : 'days'}</text>
 
-    <text x="598" y="121" fill="${COLORS.inkMuted}" font-family="${FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.2">LONGEST PLAY</text>
-    <text x="598" y="143" fill="${COLORS.darkBlue}" font-family="${FONT_SANS}" font-size="20" font-weight="700">${data.longestStreak} days</text>
-    <line x1="598" y1="155" x2="834" y2="155" stroke="${COLORS.beige}" stroke-width="1" />
+    <text x="536" y="122" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1">BEST STREAK</text>
+    <text x="536" y="146" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="19" font-weight="700">${data.longestStreak} ${data.longestStreak === 1 ? 'day' : 'days'}</text>
 
-    <text x="598" y="174" fill="${COLORS.inkMuted}" font-family="${FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.2">PLAYS THIS YEAR</text>
-    <text x="598" y="196" fill="${COLORS.blue}" font-family="${FONT_SANS}" font-size="20" font-weight="700">${data.totalContributions}</text>
+    <text x="536" y="180" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1">THIS YEAR</text>
+    <text x="536" y="204" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="19" font-weight="700">${data.totalContributions}</text>
   </g>
 </svg>`;
 }
@@ -985,12 +1710,16 @@ async function main() {
   const data = await fetchGitHubData();
 
   const files = {
-    'mixtape.svg': renderMixtapeSvg(data),
-    'liner-notes.svg': renderLinerNotesSvg(data),
-    'side-b.svg': renderSideBSvg(data),
-    'genres.svg': renderGenresSvg(data),
-    'equalizer.svg': renderEqualizerSvg(data),
+    'pixel-room.svg': renderPixelRoomSvg(data),
+    'about.svg': renderAboutSvg(data),
+    'stats.svg': renderStatsSvg(data),
+    'projects-heading.svg': renderProjectsHeadingSvg(),
+    'activity.svg': renderActivitySvg(data),
   };
+
+  data.repos.slice(0, 4).forEach((repo, i) => {
+    files[`card-${i}.svg`] = renderProjectCardSvg(repo, i);
+  });
 
   for (const [name, content] of Object.entries(files)) {
     const outPath = path.join(ASSETS_DIR, name);
