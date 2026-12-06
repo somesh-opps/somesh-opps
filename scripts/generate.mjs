@@ -8,6 +8,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 const ASSETS_DIR = path.join(ROOT_DIR, 'assets');
 const PROFILE_IMAGE_PATH = path.join(ROOT_DIR, 'profileimage.jpeg');
+const CONFIG_PATH = path.join(ROOT_DIR, 'projects.config.json');
+const README_PATH = path.join(ROOT_DIR, 'README.md');
 
 const USERNAME = process.env.GITHUB_USERNAME || 'somesh-opps';
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_PAT || '';
@@ -231,6 +233,43 @@ const SAMPLE_DATA = {
       language: 'Dart',
       languageColor: LANG_COLORS.Dart,
       url: 'https://github.com/somesh-opps/SmartPark',
+      pushedAt: '2026-10-01T00:00:00Z',
+    },
+    {
+      name: 'CropIntel',
+      description: 'AI-powered smart farm assistant with crop health analysis, local language support, and voice assistant.',
+      stars: 2,
+      language: 'Dart',
+      languageColor: LANG_COLORS.Dart,
+      url: 'https://github.com/somesh-opps/CropIntel',
+      pushedAt: '2026-09-20T00:00:00Z',
+    },
+    {
+      name: 'portal',
+      description: 'Interactive contest and project portal built with modern web animations and responsive design.',
+      stars: 3,
+      language: 'TypeScript',
+      languageColor: LANG_COLORS.TypeScript,
+      url: 'https://github.com/somesh-opps/portal',
+      pushedAt: '2026-09-10T00:00:00Z',
+    },
+    {
+      name: 'portfolio',
+      description: 'My personal developer portfolio website showcasing projects and engineering work.',
+      stars: 3,
+      language: 'TypeScript',
+      languageColor: LANG_COLORS.TypeScript,
+      url: 'https://github.com/somesh-opps/portfolio',
+      pushedAt: '2026-08-15T00:00:00Z',
+    },
+    {
+      name: 'someshkumarsahoo.github.io',
+      description: 'Personal website and developer portfolio hosted on GitHub Pages.',
+      stars: 4,
+      language: 'HTML',
+      languageColor: LANG_COLORS.HTML,
+      url: 'https://github.com/somesh-opps/someshkumarsahoo.github.io',
+      pushedAt: '2026-08-01T00:00:00Z',
     },
   ],
   calendarWeeks: buildSampleCalendar(),
@@ -965,7 +1004,101 @@ async function graphqlRequest(query, variables) {
   return json.data;
 }
 
+async function loadProjectsConfig() {
+  const defaults = {
+    mode: 'auto',
+    maxProjects: 4,
+    pinned: [],
+    overrides: {},
+    hidden: [],
+  };
+  try {
+    const raw = (await fs.readFile(CONFIG_PATH, 'utf8')).replace(/^\uFEFF/, '');
+    const parsed = JSON.parse(raw);
+    const maxRaw = Number(parsed.maxProjects);
+    const maxProjects = Number.isFinite(maxRaw) ? Math.min(8, Math.max(1, Math.trunc(maxRaw))) : 4;
+    return {
+      mode: parsed.mode === 'manual' ? 'manual' : 'auto',
+      maxProjects,
+      pinned: Array.isArray(parsed.pinned) ? parsed.pinned.map(String) : [],
+      overrides: parsed.overrides && typeof parsed.overrides === 'object' ? parsed.overrides : {},
+      hidden: Array.isArray(parsed.hidden) ? parsed.hidden.map(String) : [],
+    };
+  } catch (err) {
+    console.warn(`[warn] Could not read projects.config.json (${err.message}); using auto defaults.`);
+    return defaults;
+  }
+}
+
+function normalizeRepoItem(r) {
+  const lang = r.primaryLanguage?.name || r.language || 'Code';
+  return {
+    name: r.name,
+    description: r.description || 'No description provided.',
+    stars: r.stargazerCount ?? r.stars ?? 0,
+    language: lang,
+    languageColor: langColor(lang, r.primaryLanguage?.color || r.languageColor),
+    url: r.url || `https://github.com/${USERNAME}/${r.name}`,
+    pushedAt: r.pushedAt || '',
+  };
+}
+
+function applyRepoOverride(repo, overrides) {
+  const ov = overrides?.[repo.name];
+  if (!ov || typeof ov !== 'object') return repo;
+  const updated = { ...repo };
+  if (typeof ov.description === 'string' && ov.description.length > 0) {
+    updated.description = ov.description;
+  }
+  if (typeof ov.language === 'string' && ov.language.length > 0) {
+    updated.language = ov.language;
+    updated.languageColor = langColor(ov.language);
+  }
+  return updated;
+}
+
+async function resolveSelectedProjects({ config, repoNodes, fetchSingleRepo }) {
+  const byExact = new Map(repoNodes.map((r) => [r.name, r]));
+  const byLower = new Map(repoNodes.map((r) => [r.name.toLowerCase(), r]));
+  const hiddenSet = new Set(config.hidden);
+
+  let selected = [];
+  if (config.mode === 'manual') {
+    for (const pinnedName of config.pinned) {
+      if (selected.length >= config.maxProjects) break;
+      let node = byExact.get(pinnedName) || byLower.get(pinnedName.toLowerCase());
+      if (!node && fetchSingleRepo) {
+        node = await fetchSingleRepo(pinnedName);
+      }
+      if (!node) {
+        console.log(`PROJECT NOT FOUND: ${pinnedName}`);
+        continue;
+      }
+      selected.push(applyRepoOverride(normalizeRepoItem(node), config.overrides));
+    }
+  } else {
+    const sorted = [...repoNodes]
+      .filter((r) => !hiddenSet.has(r.name))
+      .sort((a, b) => {
+        const starDiff = (b.stargazerCount ?? b.stars ?? 0) - (a.stargazerCount ?? a.stars ?? 0);
+        if (starDiff !== 0) return starDiff;
+        return new Date(b.pushedAt || 0).getTime() - new Date(a.pushedAt || 0).getTime();
+      });
+    selected = sorted
+      .slice(0, config.maxProjects)
+      .map((r) => applyRepoOverride(normalizeRepoItem(r), config.overrides));
+  }
+
+  console.log(`[projects] mode=${config.mode} maxProjects=${config.maxProjects} count=${selected.length}`);
+  selected.forEach((p, idx) => {
+    console.log(`  ${idx + 1}. ${p.name} (★ ${p.stars}, ${p.language})`);
+  });
+  return selected;
+}
+
 async function fetchGitHubData() {
+  const projectsConfig = await loadProjectsConfig();
+
   if (FORCE_SAMPLE) {
     console.log('USING SAMPLE DATA');
     const [avatarDataUri, weatherScene, commits] = await Promise.all([
@@ -975,8 +1108,14 @@ async function fetchGitHubData() {
     ]);
     const sampleDays = SAMPLE_DATA.calendarWeeks.flatMap((w) => w.contributionDays || []);
     const streaks = computeStreaks(sampleDays);
+    const selectedRepos = await resolveSelectedProjects({
+      config: projectsConfig,
+      repoNodes: SAMPLE_DATA.repos,
+      fetchSingleRepo: null,
+    });
     const sampleResult = {
       ...SAMPLE_DATA,
+      repos: selectedRepos,
       currentStreak: streaks.currentStreak,
       longestStreak: streaks.longestStreak,
       longestStart: streaks.longestStart,
@@ -1181,20 +1320,36 @@ async function fetchGitHubData() {
 
     const streaks = computeStreaks(scopedDays);
 
-    const sortedRepos = [...repoNodes].sort((a, b) => {
-      const starDiff = (b.stargazerCount || 0) - (a.stargazerCount || 0);
-      if (starDiff !== 0) return starDiff;
-      return new Date(b.pushedAt || 0).getTime() - new Date(a.pushedAt || 0).getTime();
-    });
+    const singleRepoQuery = `
+      query ($login: String!, $name: String!) {
+        repository(owner: $login, name: $name) {
+          name
+          description
+          stargazerCount
+          pushedAt
+          url
+          primaryLanguage {
+            name
+            color
+          }
+        }
+      }
+    `;
 
-    const repos = sortedRepos.slice(0, 4).map((r) => ({
-      name: r.name,
-      description: r.description || 'No description provided.',
-      stars: r.stargazerCount ?? 0,
-      language: r.primaryLanguage?.name || 'Code',
-      languageColor: langColor(r.primaryLanguage?.name, r.primaryLanguage?.color),
-      url: r.url || `https://github.com/${USERNAME}/${r.name}`,
-    }));
+    const fetchSingleRepo = async (repoName) => {
+      try {
+        const resSingle = await graphqlRequest(singleRepoQuery, { login: USERNAME, name: repoName });
+        return resSingle?.repository || null;
+      } catch {
+        return null;
+      }
+    };
+
+    const repos = await resolveSelectedProjects({
+      config: projectsConfig,
+      repoNodes,
+      fetchSingleRepo,
+    });
 
     const byteTotals = new Map();
     for (const r of repoNodes) {
@@ -2489,6 +2644,66 @@ function renderActivitySvg(data) {
 </svg>`;
 }
 
+function buildProjectsTableHtml(repos) {
+  const rows = [];
+  for (let i = 0; i < repos.length; i += 2) {
+    const left = repos[i];
+    const right = repos[i + 1];
+    const leftCell = `    <td width="50%">
+      <a href="${escapeXml(left.url)}">
+        <img src="./assets/card-${i}.svg" width="100%" alt="${escapeXml(left.name)}" />
+      </a>
+    </td>`;
+    const rightCell = right
+      ? `    <td width="50%">
+      <a href="${escapeXml(right.url)}">
+        <img src="./assets/card-${i + 1}.svg" width="100%" alt="${escapeXml(right.name)}" />
+      </a>
+    </td>`
+      : `    <td width="50%"></td>`;
+    rows.push(`  <tr>\n${leftCell}\n${rightCell}\n  </tr>`);
+  }
+  return `<table width="100%" border="0" cellspacing="0" cellpadding="6">\n${rows.join('\n')}\n</table>`;
+}
+
+async function updateReadmeProjectsTable(repos) {
+  const startMarker = '<!-- PROJECTS:START -->';
+  const endMarker = '<!-- PROJECTS:END -->';
+  const block = `${startMarker}\n${buildProjectsTableHtml(repos)}\n${endMarker}`;
+
+  let readme = await fs.readFile(README_PATH, 'utf8');
+  const eol = readme.includes('\r\n') ? '\r\n' : '\n';
+  const normalizedBlock = block.replace(/\n/g, eol);
+
+  const startIdx = readme.indexOf(startMarker);
+  const endIdx = readme.indexOf(endMarker);
+
+  if (startIdx !== -1 && endIdx !== -1 && endIdx >= startIdx) {
+    const updated =
+      readme.slice(0, startIdx) + normalizedBlock + readme.slice(endIdx + endMarker.length);
+    if (updated !== readme) {
+      await fs.writeFile(README_PATH, updated, 'utf8');
+      console.log(`[ok] Updated README.md project table (${repos.length} cards).`);
+    }
+    return;
+  }
+
+  // Add markers around existing projects table or append if missing
+  const tableMatch = readme.match(/<table\b[^>]*>[\s\S]*?<\/table>/i);
+  if (tableMatch && tableMatch.index !== undefined) {
+    const updated =
+      readme.slice(0, tableMatch.index) +
+      normalizedBlock +
+      readme.slice(tableMatch.index + tableMatch[0].length);
+    await fs.writeFile(README_PATH, updated, 'utf8');
+    console.log(`[ok] Inserted markers and updated README.md (${repos.length} cards).`);
+  } else {
+    const updated = readme.trimEnd() + eol + eol + normalizedBlock + eol;
+    await fs.writeFile(README_PATH, updated, 'utf8');
+    console.log(`[ok] Appended projects markers to README.md (${repos.length} cards).`);
+  }
+}
+
 async function main() {
   await fs.mkdir(ASSETS_DIR, { recursive: true });
   const data = await fetchGitHubData();
@@ -2501,15 +2716,27 @@ async function main() {
     'activity.svg': renderActivitySvg(data),
   };
 
-  data.repos.slice(0, 4).forEach((repo, i) => {
+  data.repos.forEach((repo, i) => {
     files[`card-${i}.svg`] = renderProjectCardSvg(repo, i);
   });
+
+  // Delete any stale card-*.svg files beyond the current N projects
+  const existing = await fs.readdir(ASSETS_DIR);
+  for (const name of existing) {
+    const m = name.match(/^card-(\d+)\.svg$/);
+    if (m && Number(m[1]) >= data.repos.length) {
+      await fs.unlink(path.join(ASSETS_DIR, name));
+      console.log(`[ok] Removed stale ${path.join('assets', name)}`);
+    }
+  }
 
   for (const [name, content] of Object.entries(files)) {
     const outPath = path.join(ASSETS_DIR, name);
     await fs.writeFile(outPath, content.trim() + '\n', 'utf8');
     console.log(`[ok] Wrote ${path.relative(ROOT_DIR, outPath)}`);
   }
+
+  await updateReadmeProjectsTable(data.repos);
 }
 
 main().catch((err) => {

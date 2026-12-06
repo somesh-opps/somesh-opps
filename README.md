@@ -18,6 +18,7 @@
   <img src="./assets/projects-heading.svg" width="100%" alt="Projects" />
 </p>
 
+<!-- PROJECTS:START -->
 <table width="100%" border="0" cellspacing="0" cellpadding="6">
   <tr>
     <td width="50%">
@@ -44,6 +45,7 @@
     </td>
   </tr>
 </table>
+<!-- PROJECTS:END -->
 
 <p align="center">
   <img src="./assets/activity.svg" width="100%" alt="26-Week GitHub Activity" />

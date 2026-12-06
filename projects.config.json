@@ -1,0 +1,17 @@
+{
+  "mode": "manual",
+  "maxProjects": 4,
+  "pinned": [
+    "AEGIS-Guardian",
+    "a-larm",
+    "MoneyMirrorAI",
+    "SmartPark"
+  ],
+  "overrides": {
+    "SmartPark": {
+      "description": "Optional custom description that replaces the GitHub one",
+      "language": "Dart"
+    }
+  },
+  "hidden": []
+}
