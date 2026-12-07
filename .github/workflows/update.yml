@@ -33,13 +33,10 @@ jobs:
 
       - name: Commit and push changed assets
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "somesh-opps"
+          git config user.email "184431339+somesh-opps@users.noreply.github.com"
 
-          # Throw away files that npm install may have touched
           git checkout -- package.json package-lock.json 2>/dev/null || true
-
-          # Stage everything the generator is allowed to change
           git add -A assets README.md
 
           if git diff --cached --quiet; then
