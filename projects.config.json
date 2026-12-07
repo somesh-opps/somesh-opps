@@ -2,8 +2,10 @@
   "mode": "manual",
   "maxProjects": 4,
   "pinned": [
+    "CropIntel",
     "AEGIS-Guardian",
     "a-larm",
+    "Symtomate",
     "MoneyMirrorAI",
     "SmartPark"
   ],
