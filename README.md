@@ -22,25 +22,25 @@
 <table width="100%" border="0" cellspacing="0" cellpadding="6">
   <tr>
     <td width="50%">
-      <a href="https://github.com/somesh-opps/AEGIS-Guardian">
-        <img src="./assets/card-0.svg" width="100%" alt="AEGIS-Guardian" />
+      <a href="https://github.com/somesh-opps/CropIntel">
+        <img src="./assets/card-0.svg" width="100%" alt="CropIntel" />
       </a>
     </td>
     <td width="50%">
-      <a href="https://github.com/somesh-opps/a-larm">
-        <img src="./assets/card-1.svg" width="100%" alt="a-larm" />
+      <a href="https://github.com/somesh-opps/AEGIS-Guardian">
+        <img src="./assets/card-1.svg" width="100%" alt="AEGIS-Guardian" />
       </a>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <a href="https://github.com/somesh-opps/MoneyMirrorAI">
-        <img src="./assets/card-2.svg" width="100%" alt="MoneyMirrorAI" />
+      <a href="https://github.com/somesh-opps/a-larm">
+        <img src="./assets/card-2.svg" width="100%" alt="a-larm" />
       </a>
     </td>
     <td width="50%">
-      <a href="https://github.com/somesh-opps/SmartPark">
-        <img src="./assets/card-3.svg" width="100%" alt="SmartPark" />
+      <a href="https://github.com/somesh-opps/Symtomate">
+        <img src="./assets/card-3.svg" width="100%" alt="Symtomate" />
       </a>
     </td>
   </tr>
