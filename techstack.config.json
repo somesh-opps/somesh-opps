@@ -3,51 +3,51 @@
     {
       "name": "FRAMEWORKS",
       "items": [
-        { "name": "Flutter", "level": 5 },
-        { "name": "React", "level": 4 },
-        { "name": "FastAPI", "level": 4 },
-        { "name": "Node.js", "level": 4 },
-        { "name": "Flask", "level": 3 },
-        { "name": "TensorFlow", "level": 3 },
-        { "name": "PyTorch", "level": 3 },
-        { "name": "OpenCV", "level": 3 },
-        { "name": "Keras", "level": 3 },
-        { "name": "Pandas", "level": 3 },
-        { "name": "NumPy", "level": 3 },
-        { "name": "Matplotlib", "level": 3 },
-        { "name": "Seaborn", "level": 3 },
-        { "name": "Scikit-learn", "level": 3 },
-        { "name": "LightGBM", "level": 3 },
-        { "name": "LangChain", "level": 3 }
+        { "name": "Flutter", "level": 5, "size": 16 },
+        { "name": "React", "level": 4, "size": 16 },
+        { "name": "FastAPI", "level": 4, "size": 16 },
+        { "name": "Node.js", "level": 4, "size": 16 },
+        { "name": "Flask", "level": 3, "size": 16 },
+        { "name": "TensorFlow", "level": 3, "size": 16 },
+        { "name": "PyTorch", "level": 3, "size": 16 },
+        { "name": "OpenCV", "level": 3, "size": 16 },
+        { "name": "Keras", "level": 3, "size": 16 },
+        { "name": "Pandas", "level": 3, "size": 16 },
+        { "name": "NumPy", "level": 3, "size": 16 },
+        { "name": "Matplotlib", "level": 3, "size": 16 },
+        { "name": "Seaborn", "level": 3, "size": 16 },
+        { "name": "Scikit-learn", "level": 3, "size": 16 },
+        { "name": "LightGBM", "level": 3, "size": 16 },
+        { "name": "LangChain", "level": 3, "size": 16 }
       ]
     },
     {
       "name": "DATA AND CLOUD",
       "items": [
-        { "name": "MongoDB", "level": 4 },
-        { "name": "Firebase", "level": 3 },
-        { "name": "MySQL", "level": 3 },
-        { "name": "Google Cloud", "level": 3 },
-        { "name": "Hugging Face", "level": 3 },
-        { "name": "Docker", "level": 3 }
+        { "name": "MongoDB", "level": 4, "size": 16 },
+        { "name": "Firebase", "level": 3, "size": 16 },
+        { "name": "MySQL", "level": 3, "size": 16 },
+        { "name": "Google Cloud", "level": 3, "size": 16 },
+        { "name": "Hugging Face", "level": 3, "size": 16 },
+        { "name": "Docker", "level": 3, "size": 16 }
       ]
     },
     {
       "name": "IOT AND EMBEDDED",
       "items": [
-        { "name": "Raspberry Pi", "level": 4 },
-        { "name": "ESP32", "level": 4 },
-        { "name": "Arduino", "level": 4 }
+        { "name": "Raspberry Pi", "level": 4, "size": 16 },
+        { "name": "ESP32", "level": 4, "size": 16 },
+        { "name": "Arduino", "level": 4, "size": 16 }
       ]
     },
     {
       "name": "LANGUAGES",
       "items": [
-        { "name": "Dart", "level": "auto" },
-        { "name": "TypeScript", "level": "auto" },
-        { "name": "Python", "level": "auto" },
-        { "name": "C++", "level": "auto" },
-        { "name": "C", "level": "auto" }
+        { "name": "Dart", "level": "auto", "size": 16 },
+        { "name": "TypeScript", "level": "auto", "size": 16 },
+        { "name": "Python", "level": "auto", "size": 16 },
+        { "name": "C++", "level": "auto", "size": 16 },
+        { "name": "C", "level": "auto", "size": 16 }
       ]
     }
   ],

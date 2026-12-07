@@ -21,13 +21,8 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install dependencies (if any)
-        run: |
-          if [ -f package.json ]; then
-            npm ci --omit=dev --no-audit --no-fund
-          else
-            echo "No package.json, skipping install."
-          fi
+      - name: Install dependencies
+        run: npm install
 
       - name: Generate pixel room SVGs
         env:

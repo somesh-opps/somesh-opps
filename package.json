@@ -5,6 +5,10 @@
   "scripts": {
     "verify:snake": "node scripts/verify-snake.mjs"
   },
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "simple-icons": "16.40.0"
+  },
   "devDependencies": {
     "playwright": "^1.65.2"
   }

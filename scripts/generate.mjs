@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { getSprite, spriteToRects } from './sprites.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -1212,10 +1213,10 @@ function resolveTechStack({ config, languageByteMap }) {
   return resolvedGroups;
 }
 
-async function fetchGitHubData() {
+async function fetchGitHubData(techStackConfigOverride) {
   const [projectsConfig, techStackConfig] = await Promise.all([
     loadProjectsConfig(),
-    loadTechStackConfig(),
+    techStackConfigOverride ? Promise.resolve(techStackConfigOverride) : loadTechStackConfig(),
   ]);
 
   if (FORCE_SAMPLE) {
@@ -3154,42 +3155,24 @@ function renderActivitySvg(data) {
   return svg;
 }
 
-function getTechMonogram(name = '') {
-  const map = {
-    Dart: 'DA',
-    TypeScript: 'TS',
-    Python: 'PY',
-    'C++': 'C++',
-    'C#': 'C#',
-    Flutter: 'FL',
-    React: 'RE',
-    FastAPI: 'FA',
-    MongoDB: 'MO',
-    Firebase: 'FI',
-    Docker: 'DO',
-    ESP32: 'ESP',
-    Arduino: 'AR',
-    JavaScript: 'JS',
-    HTML: 'HTM',
-    CSS: 'CSS',
-    'Next.js': 'NX',
-  };
-  if (map[name]) return map[name];
-  const cleaned = String(name).toUpperCase().replace(/[^A-Z0-9+#]/g, '');
-  return cleaned.slice(0, Math.min(3, Math.max(2, cleaned.length))) || 'TX';
+function spriteBaseColor(sprite) {
+  if (sprite.palette.b) return sprite.palette.b;
+  const counts = new Map();
+  for (const row of sprite.rows) {
+    for (const key of row) {
+      if (key !== '.') counts.set(key, (counts.get(key) || 0) + 1);
+    }
+  }
+  const [baseKey] = [...counts].sort((a, b) => b[1] - a[1])[0] || [];
+  return sprite.palette[baseKey];
 }
 
-function isBrightColor(hex) {
-  const [r, g, b] = hexToRgb(hex);
-  return 0.299 * r + 0.587 * g + 0.114 * b > 170;
-}
-
-function renderTechStackSvg(groups = []) {
+function renderTechStackSvg(groups = [], sprites = new Map()) {
   const width = 860;
   const padX = 26;
   const maxPerRow = 9;
   const slotW = 72;
-  const slotH = 84;
+  const slotH = 96;
   const slotGap = 12;
   const rowGap = 12;
   const groupHeaderH = 18;
@@ -3224,23 +3207,18 @@ function renderTechStackSvg(groups = []) {
       const sx = padX + colIdx * (slotW + slotGap);
       const sy = slotsStartY + rowIdx * (slotH + rowGap);
 
-      const bx = sx + 16; // 40x40 badge centered in 72px slot
-      const by = sy + 8;
-      const badgeBorder = shadeHex(item.color, -0.38);
-      const badgeHi = shadeHex(item.color, 0.28);
-      const monogram = getTechMonogram(item.name);
-      const monoCols = measurePixelTextCols(monogram);
-      const monoPx = monoCols <= 11 ? 2 : 1.7;
-      const monoY = by + Math.round((40 - 7 * monoPx) / 2);
-      const monoFill = isBrightColor(item.color) ? '#0d1117' : '#f0f6fc';
+      const sprite = sprites.get(item.name);
+      if (!sprite) throw new Error(`Missing resolved sprite for "${item.name}"`);
+      const bx = sx + (slotW - 56) / 2;
+      const by = sy + 5;
+      const spriteMarkup = spriteToRects(sprite, 48 / sprite.size, bx + 4, by + 4);
+      const badgeBorder = spriteBaseColor(sprite);
 
-      // Truncate long names so they never overflow the 72px slot
       const displayName = truncate(item.name, 10);
       const nameFontSize = displayName.length > 8 ? 9 : 10;
 
-      // 5-segment XP bar centered in 72px slot (5*9 + 4*2 = 53px)
       const xpStartX = sx + 9.5;
-      const xpY = sy + 70;
+      const xpY = sy + 84;
       const xpSegs = Array.from({ length: 5 }, (_, seg) => {
         const segX = xpStartX + seg * 11;
         if (seg < item.level) {
@@ -3250,29 +3228,14 @@ function renderTechStackSvg(groups = []) {
         return `<rect x="${segX}" y="${xpY}" width="9" height="5" rx="1" fill="#161b22" stroke="#212a38" stroke-width="0.6"/>`;
       }).join('');
 
-      // Level-5 top-right pixel sparkle
-      let sparkle = '';
-      if (item.level >= 5) {
-        const spX = bx + 31;
-        const spY = by + 3;
-        const spBegin = `${(globalSlotIdx * 0.37).toFixed(2)}s`;
-        sparkle = `<g shape-rendering="crispEdges" fill="#fffbeb">
-          <rect x="${spX + 2}" y="${spY}" width="2" height="6"/>
-          <rect x="${spX}" y="${spY + 2}" width="6" height="2"/>
-          <animate attributeName="opacity" values="0.2;1;0.2" dur="2.6s" begin="${spBegin}" repeatCount="indefinite"/>
-        </g>`;
-      }
-
       bodyParts.push(`
       <g>
         <rect x="${sx}" y="${sy}" width="${slotW}" height="${slotH}" rx="8" fill="#0d131c" stroke="#1e2736" stroke-width="1.2"/>
         <g shape-rendering="crispEdges">
-          <rect x="${bx}" y="${by}" width="40" height="40" rx="5" fill="${escapeXml(item.color)}" stroke="${badgeBorder}" stroke-width="2"/>
-          <rect x="${bx + 2}" y="${by + 2}" width="36" height="2" fill="${badgeHi}" opacity="0.55"/>
-          ${renderPixelText({ text: monogram, x: bx + 20, y: monoY, pixelSize: monoPx, fill: monoFill, align: 'center' })}
-          ${sparkle}
+          <rect x="${bx}" y="${by}" width="56" height="56" rx="8" fill="#0d1117" stroke="${escapeXml(badgeBorder)}" stroke-opacity="0.35" stroke-width="2"/>
+          ${spriteMarkup}
         </g>
-        <text x="${sx + slotW / 2}" y="${sy + 62}" text-anchor="middle" fill="${COLORS.textSecondary}" font-family="${FONT_MONO}" font-size="${nameFontSize}">${escapeXml(displayName)}</text>
+        <text x="${sx + slotW / 2}" y="${sy + 74}" text-anchor="middle" fill="${COLORS.textSecondary}" font-family="${FONT_MONO}" font-size="${nameFontSize}">${escapeXml(displayName)}</text>
         <g shape-rendering="crispEdges">${xpSegs}</g>
       </g>`);
 
@@ -3388,15 +3351,22 @@ async function updateReadmeTechStack() {
 }
 
 async function main() {
+  const techStackConfig = await loadTechStackConfig();
+  const configuredItems = (techStackConfig.groups || []).flatMap((group) => group.items || []);
+  const spriteEntries = await Promise.all(
+    configuredItems.map(async (item) => [String(item.name || ''), await getSprite(item)])
+  );
+  const sprites = new Map(spriteEntries);
+
   await fs.mkdir(ASSETS_DIR, { recursive: true });
-  const data = await fetchGitHubData();
+  const data = await fetchGitHubData(techStackConfig);
 
   const files = {
     'pixel-room.svg': renderPixelRoomSvg(data),
     'about.svg': renderAboutSvg(data),
     'stats.svg': renderStatsSvg(data),
     'projects-heading.svg': renderProjectsHeadingSvg(),
-    'techstack.svg': renderTechStackSvg(data.techStackGroups),
+    'techstack.svg': renderTechStackSvg(data.techStackGroups, sprites),
     'activity.svg': renderActivitySvg(data),
   };
 
