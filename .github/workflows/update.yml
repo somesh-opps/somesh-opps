@@ -33,13 +33,20 @@ jobs:
 
       - name: Commit and push changed assets
         run: |
-          if [ -n "$(git status --porcelain assets/ README.md)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -A assets README.md
-            git commit -m "chore: refresh pixel room assets"
-            git pull --rebase origin main
-            git push
-          else
-            echo "No asset changes to commit."
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Throw away files that npm install may have touched
+          git checkout -- package.json package-lock.json 2>/dev/null || true
+
+          # Stage everything the generator is allowed to change
+          git add -A assets README.md
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
           fi
+
+          git commit -m "chore: refresh pixel room assets"
+          git pull --rebase --autostash origin main
+          git push origin HEAD:main
