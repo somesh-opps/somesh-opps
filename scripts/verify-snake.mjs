@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
+import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,7 +58,7 @@ if (!Number.isInteger(steps) || steps <= 0 || !Number.isInteger(stepMs)) {
 
 const pathData = requiredMatch(
   svgText,
-  /<path id="snakePath" d="([^"]+)"\/>/,
+  /<path id="snakePath" d="([^"]+)"/,
   'Missing snake path'
 )[1];
 const pathCells = parsePathCells(pathData);
@@ -65,7 +67,7 @@ if (pathCells.length !== pathPrefix + movementSteps + 1) {
 }
 const headMatch = requiredMatch(
   svgText,
-  /<rect id="snake-head"[^>]*><animateMotion dur="(\d+)ms" begin="0ms" repeatCount="indefinite" calcMode="discrete" keyTimes="([^"]+)" keyPoints="([^"]+)"><mpath href="#snakePath"\/><\/animateMotion><\/rect>/,
+  /<g id="snake-head"[^>]*><animateMotion dur="(\d+)ms" begin="0ms" repeatCount="indefinite" calcMode="discrete" keyTimes="([^"]+)" keyPoints="([^"]+)"><mpath href="#snakePath"\/><\/animateMotion>/,
   'Missing discrete head animation'
 );
 if (Number(headMatch[1]) !== durationMs) throw new Error('Head duration does not match the step clock');
@@ -93,97 +95,162 @@ for (let s = 0; s < headCells.length; s++) {
 }
 
 const cellPattern =
-  /<rect data-col="(\d+)" data-row="(\d+)" data-count="(\d+)"[^>]* fill="(#[0-9a-f]+)"(\/>|>([\s\S]*?)<\/rect>)/g;
+  /<rect data-col="(\d+)" data-row="(\d+)" data-count="(\d+)"[^>]* fill="(#[0-9a-f]+)"\/>/g;
 let cellCount = 0;
-let activeCount = 0;
+const cells = [];
 let cellMatch;
 while ((cellMatch = cellPattern.exec(svgText)) !== null) {
   const col = Number(cellMatch[1]);
   const row = Number(cellMatch[2]);
   const count = Number(cellMatch[3]);
   const fill = cellMatch[4];
-  const inner = cellMatch[6] ?? '';
   cellCount++;
   if (count === 0) {
-    if (inner.includes('<animate')) throw new Error(`Empty cell (${col},${row}) has animation`);
-    continue;
+    if (fill !== emptyColor) throw new Error(`Empty cell (${col},${row}) has fill ${fill}`);
+  } else {
+    if (!firstArrival.has(`${col},${row}`)) {
+      throw new Error(`Food cell (${col},${row}) is absent from the head path`);
+    }
+    if (!['#0e4429', '#006d32', '#26a641', '#39d353'].includes(fill)) {
+      throw new Error(`Active cell (${col},${row}) has invalid level color ${fill}`);
+    }
   }
-  activeCount++;
-  const arrival = firstArrival.get(`${col},${row}`);
-  if (arrival === undefined) throw new Error(`Food cell (${col},${row}) is absent from the head path`);
-  const animation = requiredMatch(
-    inner,
-    /<animate attributeName="fill" calcMode="discrete" dur="(\d+)ms" begin="0ms" repeatCount="indefinite" values="(#[0-9a-f]+);(#[0-9a-f]+)" keyTimes="([^"]+)"\/>/,
-    `Food cell (${col},${row}) has no discrete fill animation`
-  );
-  const expectedTimes = `0.000000;${(arrival / steps).toFixed(6)}`;
-  if (
-    Number(animation[1]) !== durationMs ||
-    animation[2] !== fill ||
-    animation[3] !== emptyColor ||
-    animation[4] !== expectedTimes
-  ) {
-    throw new Error(`Food cell (${col},${row}) keyTime does not match its first path arrival`);
-  }
+  cells.push({ col, row, count, fill });
 }
 if (cellCount !== 52 * 7) throw new Error(`Parsed ${cellCount} cells; expected 364`);
+if ((svgText.match(/<animateMotion\b/g) || []).length !== 1) {
+  throw new Error('Expected exactly one <animateMotion>');
+}
+if ((svgText.match(/<animate\b/g) || []).length !== 2) {
+  throw new Error('Expected exactly two body <animate> elements');
+}
+if (/<rect data-col="[^"]+"[^>]*><animate/.test(svgText)) {
+  throw new Error('Contribution grid contains an animated cell');
+}
+const firstCell = svgText.indexOf('<rect data-col=');
+const firstAnimation = svgText.search(/<(?:animate|animateMotion)\b/);
+if (firstCell < 0 || firstCell > firstAnimation) {
+  throw new Error('Static grid cells must precede all snake animations');
+}
+if (Buffer.byteLength(svgText, 'utf8') >= 1024 * 1024) {
+  throw new Error('Activity SVG exceeds 1 MB');
+}
 console.log('EAT TIMES MATCH PATH: PASSED');
 
 let browser;
+let tempDir;
+let server;
 try {
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
-  await page.goto(pathToFileURL(SVG_PATH).href);
-  const result = await page.evaluate(
-    ({ steps, stepMs, gridX, gridY, cellStep, emptyColor }) => {
-      const svg = document.documentElement;
-      const head = svg.querySelector('#snake-head');
-      const cells = new Map(
-        [...svg.querySelectorAll('rect[data-col][data-row]')].map((cell) => [
-          `${cell.dataset.col},${cell.dataset.row}`,
-          cell,
-        ])
-      );
-      const emptyRgb = `rgb(${emptyColor
-        .slice(1)
-        .match(/../g)
-        .map((part) => parseInt(part, 16))
-        .join(', ')})`;
-      const failures = [];
-
-      for (let s = 0; s < steps; s++) {
-        svg.pauseAnimations();
-        svg.setCurrentTime(((s + 0.5) * stepMs) / 1000);
-        const bounds = head.getBBox();
-        const center = svg.createSVGPoint();
-        center.x = bounds.x + bounds.width / 2;
-        center.y = bounds.y + bounds.height / 2;
-        const position = center.matrixTransform(head.getCTM());
-        const col = Math.floor((position.x - gridX) / cellStep);
-        const row = Math.floor((position.y - gridY) / cellStep);
-        if (col < 0 || col >= 52 || row < 0 || row >= 7) continue;
-
-        const cell = cells.get(`${col},${row}`);
-        const fill = cell ? getComputedStyle(cell).fill : 'missing';
-        if (fill !== emptyRgb) {
-          failures.push({ step: s, col, row, fill });
-          if (failures.length === 10) break;
-        }
-      }
-      return failures;
-    },
-    { steps, stepMs, gridX, gridY, cellStep, emptyColor }
-  );
-  if (result.length) {
-    console.error('BROWSER CHECK: FAILED');
-    for (const failure of result) {
-      console.error(
-        `  step ${failure.step}: cell (${failure.col},${failure.row}) fill=${failure.fill}`
-      );
+  tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'activity-svg-img-'));
+  const htmlPath = path.join(tempDir, 'test.html');
+  const testHtml =
+    '<!doctype html><meta charset="utf-8">' +
+    '<img id="activity" src="/activity.svg" width="860" height="230">';
+  await fs.writeFile(htmlPath, testHtml, 'utf8');
+  server = http.createServer((request, response) => {
+    if (request.url === '/test.html') {
+      fs.readFile(htmlPath)
+        .then((contents) => {
+          response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          response.end(contents);
+        })
+        .catch((error) => {
+          response.writeHead(500);
+          response.end(error.message);
+        });
+    } else if (request.url === '/activity.svg') {
+      response.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8' });
+      response.end(svgText);
+    } else {
+      response.writeHead(404);
+      response.end('Not found');
     }
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  await page.goto(`http://127.0.0.1:${server.address().port}/test.html`);
+  const cellFillByKey = new Map(cells.map((cell) => [`${cell.col},${cell.row}`, cell.fill]));
+  const bodyCandidates = [];
+  for (let s = 4; s < Math.min(headCells.length, 32); s++) {
+    const headIndex = Math.round(keyPoints[s] * (pathCells.length - 1));
+    for (let segment = 1; segment <= 2; segment++) {
+      const [col, row] = pathCells[headIndex - segment] ?? [];
+      const fill = cellFillByKey.get(`${col},${row}`);
+      if (col >= 0 && col < 52 && row >= 0 && row < 7 && fill !== '#26a641') {
+        bodyCandidates.push([col, row]);
+      }
+    }
+  }
+  const result = await page.evaluate(
+    async ({ stepMs, gridX, gridY, cellStep, cellSize, gridSample, headCells, bodyCandidates }) => {
+      const image = document.querySelector('#activity');
+      await image.decode();
+      await new Promise((resolve) => setTimeout(resolve, stepMs * 8));
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      context.drawImage(image, 0, 0);
+      const pixel = (x, y) => [...context.getImageData(Math.round(x), Math.round(y), 1, 1).data]
+        .slice(0, 3)
+        .map((channel) => channel.toString(16).padStart(2, '0'))
+        .join('');
+      const gridColor = pixel(
+        gridX + gridSample.col * cellStep + cellSize / 2,
+        gridY + gridSample.row * cellStep + cellSize / 2
+      );
+      const snakeVisible = headCells.some(([col, row]) => {
+        const x = gridX + cellSize / 2 + col * cellStep;
+        const y = gridY + cellSize / 2 + row * cellStep;
+        return (
+          pixel(x, y) === '39d353' &&
+          pixel(x + 2, y - 2) === '0d1117' &&
+          pixel(x + 2, y + 2) === '0d1117'
+        );
+      });
+      const bodyVisible = bodyCandidates.some(([col, row]) =>
+        pixel(
+          gridX + cellSize / 2 + col * cellStep,
+          gridY + cellSize / 2 + row * cellStep
+        ) === '26a641'
+      );
+      return {
+        imageLoaded: image.naturalWidth === 860 && image.naturalHeight === 230,
+        expectedGridColor: gridSample.fill.slice(1),
+        actualGridColor: gridColor,
+        snakeVisible,
+        bodyVisible,
+      };
+    },
+    {
+      stepMs,
+      gridX,
+      gridY,
+      cellStep,
+      cellSize: Number(rootValue('data-cell-size')),
+      gridSample: cells
+        .filter((cell) => (firstArrival.get(`${cell.col},${cell.row}`) ?? -1) > 20)
+        .sort((a, b) => (firstArrival.get(`${b.col},${b.row}`) ?? -1) - (firstArrival.get(`${a.col},${a.row}`) ?? -1))[0] ??
+        cells.find((cell) => cell.col === 51 && cell.row === 6),
+      headCells,
+      bodyCandidates,
+    }
+  );
+  if (
+    !result.imageLoaded ||
+    result.expectedGridColor !== result.actualGridColor ||
+    !result.snakeVisible ||
+    !result.bodyVisible
+  ) {
+    console.error('BROWSER CHECK: FAILED');
+    console.error(JSON.stringify(result));
     process.exitCode = 1;
   } else {
-    console.log(`BROWSER CHECK: PASSED (${steps} steps)`);
+    console.log('BROWSER CHECK THROUGH <img>: PASSED (grid, snake head, and body visible)');
   }
 } catch (error) {
   if (/Executable (doesn't|does not) exist/i.test(error?.message ?? '')) {
@@ -193,4 +260,10 @@ try {
   }
 } finally {
   await browser?.close();
+  if (server) {
+    await new Promise((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve()))
+    );
+  }
+  if (tempDir) await fs.rm(tempDir, { recursive: true, force: true });
 }

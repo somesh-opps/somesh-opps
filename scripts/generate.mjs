@@ -2593,35 +2593,6 @@ function simulateSnakeTimeline({ cols, rows, foods }) {
     advanceToCell(chosenStep[0], chosenStep[1], currentTarget);
   }
 
-  // Exit safely to column cols - 1 without hitting the body, then slide out past the right edge
-  let exitGuard = 0;
-  while (snake[0][0] < cols - 1 && exitGuard < N * 2) {
-    exitGuard++;
-    const exitPath = findBfsGridPath({
-      cols,
-      rows,
-      snake,
-      initDir: curDir,
-      target: { anyExitCol: true },
-    });
-    if (exitPath && exitPath.length > 0) {
-      for (const [nc, nr] of exitPath) {
-        advanceToCell(nc, nr, null);
-      }
-      break;
-    }
-    const hIdx = cycleIndex[snake[0][0]][snake[0][1]];
-    const [nc, nr] = cycle[(hIdx + 1) % N];
-    advanceToCell(nc, nr, null);
-  }
-
-  // Advance straight right outside the grid until the entire grown snake clears col 51
-  const maxLen = snake.length;
-  const exitEndCol = cols + maxLen + 1;
-  while (snake[0][0] < exitEndCol) {
-    advanceToCell(snake[0][0] + 1, snake[0][1], null);
-  }
-
   const movementSteps = timeline.length - 1;
   for (let i = 0; i < END_PAUSE_STEPS; i++) {
     const last = timeline[timeline.length - 1];
@@ -2652,7 +2623,8 @@ function verifyTimelineAndSvg({
   gridCounts,
   stepMs,
   durationMs,
-  emptyColor,
+  levelColors,
+  levelFor,
 }) {
   const remainingFood = new Set();
   for (let c = 0; c < cols; c++) {
@@ -2744,7 +2716,7 @@ function verifyTimelineAndSvg({
     }
   }
 
-  const pathMatch = svg.match(/<path id="snakePath" d="([^"]+)"\/>/);
+  const pathMatch = svg.match(/<path id="snakePath" d="([^"]+)"/);
   if (!pathMatch) {
     throw new Error('SVG verification failed: missing #snakePath');
   }
@@ -2797,13 +2769,13 @@ function verifyTimelineAndSvg({
 
   const keyTime = (s) => (s / totalSteps).toFixed(6);
   const firstArrivalStep = new Map();
-  for (let s = 0; s < movementSteps; s++) {
+  for (let s = 0; s <= movementSteps; s++) {
     const key = `${timeline[s].headX},${timeline[s].headY}`;
     if (!firstArrivalStep.has(key)) firstArrivalStep.set(key, s);
   }
 
   const motionMatch = svg.match(
-    /<rect id="snake-head"[^>]*><animateMotion dur="(\d+)ms" begin="0ms" repeatCount="indefinite" calcMode="discrete" keyTimes="([^"]+)" keyPoints="([^"]+)"><mpath href="#snakePath"\/><\/animateMotion><\/rect>/
+    /<g id="snake-head"[^>]*><animateMotion dur="(\d+)ms" begin="0ms" repeatCount="indefinite" calcMode="discrete" keyTimes="([^"]+)" keyPoints="([^"]+)"><mpath href="#snakePath"\/><\/animateMotion>/
   );
   if (!motionMatch) {
     throw new Error('SVG verification failed: missing head <animateMotion>');
@@ -2816,93 +2788,84 @@ function verifyTimelineAndSvg({
     throw new Error('SVG verification failed: head keyTimes do not match the integer step clock');
   }
   const motionTags = [...svg.matchAll(/<animateMotion\b([^>]*)>/g)];
-  if (motionTags.length !== timeline[timeline.length - 1].length) {
-    throw new Error('SVG verification failed: body motion segment count does not match maximum length');
+  if (motionTags.length !== 1) {
+    throw new Error('SVG verification failed: expected exactly one head <animateMotion>');
   }
-  for (const [, attrs] of motionTags) {
-    const keyTimesAttr = attrs.match(/\bkeyTimes="([^"]+)"/)?.[1];
-    const keyPointsAttr = attrs.match(/\bkeyPoints="([^"]+)"/)?.[1];
-    if (
-      !attrs.includes(`dur="${durationMs}ms"`) ||
-      !attrs.includes('begin="0ms"') ||
-      !attrs.includes('repeatCount="indefinite"') ||
-      !attrs.includes('calcMode="discrete"') ||
-      keyTimesAttr !== expectedKeyTimes ||
-      !keyPointsAttr ||
-      keyPointsAttr.split(';').length !== totalSteps + 1
-    ) {
-      throw new Error('SVG verification failed: a snake segment is not on the shared step clock');
-    }
-  }
-  const animationTags = [...svg.matchAll(/<(?:animate|animateMotion)\b([^>]*)>/g)];
-  for (const [, attrs] of animationTags) {
-    const times = attrs.match(/\bkeyTimes="([^"]+)"/)?.[1];
-    if (
-      !attrs.includes(`dur="${durationMs}ms"`) ||
-      !attrs.includes('begin="0ms"') ||
-      !attrs.includes('repeatCount="indefinite"') ||
-      !attrs.includes('calcMode="discrete"') ||
-      !times ||
-      times.split(';').some((time) => !/^\d+\.\d{6}$/.test(time))
-    ) {
-      throw new Error('SVG verification failed: an animation is not on the integer step clock');
-    }
+  const [, motionAttrs] = motionTags[0];
+  if (
+    !motionAttrs.includes(`dur="${durationMs}ms"`) ||
+    !motionAttrs.includes('begin="0ms"') ||
+    !motionAttrs.includes('repeatCount="indefinite"') ||
+    !motionAttrs.includes('calcMode="discrete"') ||
+    motionMatch[2] !== expectedKeyTimes ||
+    motionMatch[3].split(';').length !== totalSteps + 1
+  ) {
+    throw new Error('SVG verification failed: head animation is not on the integer step clock');
   }
 
-  const playfieldMatch = svg.match(
-    /<g clip-path="url\(#act-playfield\)"[^>]*>([\s\S]*?)<\/g>\s*<text/
+  const bodyMatch = svg.match(
+    /<path id="snakePath" d="[^"]+" pathLength="(\d+)"[^>]*><animate attributeName="stroke-dasharray"[^>]*values="([^"]+)"[^>]*keyTimes="([^"]+)"\/><animate attributeName="stroke-dashoffset"[^>]*values="([^"]+)"[^>]*keyTimes="([^"]+)"\/><\/path>/
   );
-  if (!playfieldMatch) {
-    throw new Error('SVG verification failed: missing #act-playfield group');
+  if (!bodyMatch) {
+    throw new Error('SVG verification failed: missing animated stroked body path');
   }
-  const playfieldBody = playfieldMatch[1];
+  if (Number(bodyMatch[1]) !== parsedPathCells.length - 1) {
+    throw new Error('SVG verification failed: body path length does not match the route');
+  }
+  const expectedDashArrays = timeline
+    .map((entry) => `${entry.length - 1} ${parsedPathCells.length}`)
+    .join(';');
+  const expectedDashOffsets = timeline
+    .map((entry, s) => {
+      const headIndex = prefixSteps + Math.min(s, movementSteps);
+      return -(headIndex - (entry.length - 1));
+    })
+    .join(';');
+  if (
+    bodyMatch[2] !== expectedDashArrays ||
+    bodyMatch[3] !== expectedKeyTimes ||
+    bodyMatch[4] !== expectedDashOffsets ||
+    bodyMatch[5] !== expectedKeyTimes
+  ) {
+    throw new Error('SVG verification failed: body growth does not match the timeline');
+  }
+
+  const allAnimations = [...svg.matchAll(/<(?:animate|animateMotion)\b/g)];
+  if (allAnimations.length !== 3 || !svg.includes('<animate ')) {
+    throw new Error('SVG verification failed: expected two body animations and one head animation');
+  }
+
   const cellRectRe =
-    /<rect data-col="(\d+)" data-row="(\d+)" data-count="(\d+)"[^>]* fill="(#[0-9a-f]+)"(?:\/>|>(.*?)<\/rect>)/g;
+    /<rect data-col="(\d+)" data-row="(\d+)" data-count="(\d+)"[^>]* fill="(#[0-9a-f]+)"\/>/g;
   let cellCount = 0;
-  let animatedFoodCount = 0;
+  let gridEnd = 0;
   let rectMatch;
-  while ((rectMatch = cellRectRe.exec(playfieldBody)) !== null) {
+  while ((rectMatch = cellRectRe.exec(svg)) !== null) {
     const c = Number(rectMatch[1]);
     const r = Number(rectMatch[2]);
-    cellCount++;
     const count = Number(rectMatch[3]);
     if (count !== gridCounts[c][r]) {
       throw new Error(`SVG verification failed: cell (${c},${r}) count does not match source data`);
     }
-    const inner = rectMatch[5] || '';
-    if (count > 0) {
-      const animMatch = inner.match(
-        /<animate attributeName="fill" calcMode="discrete" dur="(\d+)ms" begin="0ms" repeatCount="indefinite" values="(#[0-9a-f]+);(#[0-9a-f]+)" keyTimes="([^"]+)"\/>/
-      );
-      if (!animMatch) {
-        throw new Error(`SVG verification failed: lit cell (${c},${r}) has no fill <animate>`);
-      }
-      if (
-        Number(animMatch[1]) !== durationMs ||
-        animMatch[2] !== rectMatch[4] ||
-        animMatch[3] !== emptyColor
-      ) {
-        throw new Error(`SVG verification failed: cell (${c},${r}) has incorrect duration or empty fill`);
-      }
-      const arrivalStep = firstArrivalStep.get(`${c},${r}`);
-      if (arrivalStep === undefined) {
-        throw new Error(`SVG verification failed: food cell (${c},${r}) never visited by #snakePath`);
-      }
-      const expectedTimes = `0.000000;${keyTime(arrivalStep)}`;
-      if (animMatch[4] !== expectedTimes) {
-        throw new Error(
-          `SVG verification failed: cell (${c},${r}) keyTimes=${animMatch[4]} !== ${expectedTimes}`
-        );
-      }
-      animatedFoodCount++;
-    } else if (inner.includes('<animate')) {
-      throw new Error(`SVG verification failed: empty cell (${c},${r}) has unexpected <animate>`);
+    const activeArrival = firstArrivalStep.get(`${c},${r}`);
+    if (count > 0 && activeArrival === undefined) {
+      throw new Error(`SVG verification failed: food cell (${c},${r}) never visited by #snakePath`);
     }
+    const expectedColor = levelColors[levelFor(count)];
+    if (rectMatch[4] !== expectedColor) {
+      throw new Error(`SVG verification failed: cell (${c},${r}) has fill ${rectMatch[4]}, expected ${expectedColor}`);
+    }
+    if (/<animate\b/.test(rectMatch[0])) {
+      throw new Error(`SVG verification failed: grid cell (${c},${r}) is not static`);
+    }
+    gridEnd = cellRectRe.lastIndex;
+    cellCount++;
   }
-  if (cellCount !== cols * rows || animatedFoodCount !== activeDays) {
-    throw new Error(
-      `SVG verification failed: cellCount=${cellCount} (expected ${cols * rows}), animatedFoodCount=${animatedFoodCount} (expected ${activeDays})`
-    );
+  if (cellCount !== cols * rows || /<animate\b/.test(svg.slice(0, gridEnd))) {
+    throw new Error(`SVG verification failed: static grid contains ${cellCount} cells`);
+  }
+  if (new TextEncoder().encode(svg).length >= 1024 * 1024) {
+    throw new Error('SVG verification failed: animated activity SVG exceeds 1 MB');
   }
 
   const eatenEvents = timeline.filter((e) => e.eatenCell !== null);
@@ -2969,164 +2932,28 @@ function renderActivitySvg(data) {
   };
 
   const levelColors = ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'];
-
-  // Collect all food cells and sort by count ASCENDING, tie-breaking by oldest date first
-  const foods = [];
-  for (let c = 0; c < cols; c++) {
-    for (let r = 0; r < rows; r++) {
-      const count = gridCounts[c][r];
-      if (count > 0) {
-        foods.push({
-          col: c,
-          row: r,
-          count,
-          date: gridDates[c][r],
-          lvl: levelFor(count),
-        });
-      }
-    }
-  }
-  foods.sort((a, b) => {
-    if (a.count !== b.count) return a.count - b.count;
-    const dCmp = a.date.localeCompare(b.date);
-    if (dCmp !== 0) return dCmp;
-    return a.col - b.col || a.row - b.row;
-  });
-
-  // Single authoritative simulation -> timeline
-  const { timeline, movementSteps } = simulateSnakeTimeline({ cols, rows, foods });
-
-  const totalSteps = timeline.length - 1;
-  const durationMs = totalSteps * STEP_MS;
-  const maxLen = Math.max(...timeline.map((entry) => entry.length));
-  const prefixSteps = maxLen - 1;
-  const keyTime = (stepIndex) => (stepIndex / totalSteps).toFixed(6);
   const coord = (value) => Number(value.toFixed(6)).toString();
-  const pathPoint = (stepIndex) =>
-    Number(
-      (
-        (prefixSteps + Math.max(-prefixSteps, Math.min(stepIndex, movementSteps))) /
-        (prefixSteps + movementSteps)
-      ).toFixed(6)
-    ).toString();
-  const keyTimes = Array.from({ length: totalSteps + 1 }, (_, s) => keyTime(s)).join(';');
-  const pathPointsFor = (segment) =>
-    Array.from({ length: totalSteps + 1 }, (_, s) => {
-      if (segment === 0) return pathPoint(s);
-      const sourceStep = Math.max(-prefixSteps, Math.min(s - segment, movementSteps - segment));
-      return pathPoint(sourceStep);
-    }).join(';');
-
-  // The shared path uses integer cell indices; the playfield group scales it to pixels.
-  const pathCells = [];
-  for (let k = prefixSteps; k > 0; k--) {
-    pathCells.push([timeline[0].headX - k, timeline[0].headY]);
-  }
-  for (let s = 0; s <= movementSteps; s++) {
-    pathCells.push([timeline[s].headX, timeline[s].headY]);
-  }
-  const pathParts = [`M${pathCells[0][0]},${pathCells[0][1]}`];
-  let idxP = 1;
-  while (idxP < pathCells.length) {
-    const dc = pathCells[idxP][0] - pathCells[idxP - 1][0];
-    const dr = pathCells[idxP][1] - pathCells[idxP - 1][1];
-    let run = 1;
-    while (
-      idxP + run < pathCells.length &&
-      pathCells[idxP + run][0] - pathCells[idxP + run - 1][0] === dc &&
-      pathCells[idxP + run][1] - pathCells[idxP + run - 1][1] === dr
-    ) {
-      run++;
-    }
-    if (dc !== 0) pathParts.push(`h${dc * run}`);
-    else pathParts.push(`v${dr * run}`);
-    idxP += run;
-  }
-  const pathStr = pathParts.join('');
-
-  // Map eaten food cells & meal order strictly from timeline
-  const eatStepMap = new Map();
-  for (const entry of timeline) {
-    if (entry.eatenCell) {
-      eatStepMap.set(`${entry.eatenCell.col},${entry.eatenCell.row}`, entry.step);
-    }
-  }
-
-  // Render 52x7 grid cells first (snake renders on top).
   const cellMarkup = [];
   for (let c = 0; c < cols; c++) {
     for (let r = 0; r < rows; r++) {
       const count = gridCounts[c][r];
-      const lvl = levelFor(count);
-      const x = coord(c - cell / (2 * step));
-      const y = coord(r - cell / (2 * step));
-      const attrs = `data-col="${c}" data-row="${r}" data-count="${count}"`;
-
-      if (lvl === 0) {
-        cellMarkup.push(
-          `<rect ${attrs} x="${x}" y="${y}" width="${coord(cell / step)}" height="${coord(cell / step)}" rx="${coord(2 / step)}" fill="${levelColors[0]}"/>`
-        );
-      } else {
-        const colColor = levelColors[lvl];
-        const eatStep = eatStepMap.get(`${c},${r}`);
-        if (eatStep === undefined) {
-          throw new Error(`Internal error: lit cell (${c},${r}) missing from timeline eatStepMap`);
-        }
-        const t = keyTime(eatStep);
-        cellMarkup.push(
-          `<rect ${attrs} x="${x}" y="${y}" width="${coord(cell / step)}" height="${coord(cell / step)}" rx="${coord(2 / step)}" fill="${colColor}"><animate attributeName="fill" calcMode="discrete" dur="${durationMs}ms" begin="0ms" repeatCount="indefinite" values="${colColor};${levelColors[0]}" keyTimes="0.000000;${t}"/></rect>`
-        );
-      }
+      cellMarkup.push(
+        `<rect data-col="${c}" data-row="${r}" data-count="${count}" x="${gridX + c * step}" y="${gridY + r * step}" width="${cell}" height="${cell}" rx="2" fill="${levelColors[levelFor(count)]}"/>`
+      );
     }
   }
 
-  // Render tail-to-head so the bright head draws on top.
-  const snakeMarkup = [];
-  for (let k = maxLen - 1; k >= 0; k--) {
-    const isHead = k === 0;
-    const isTail = k === maxLen - 1;
-    const fill = isHead ? '#39d353' : isTail ? '#006d32' : '#26a641';
-    const eyes = isHead
-      ? `<rect x="0.083333" y="-0.25" width="0.166667" height="0.166667" fill="#0d1117"/><rect x="0.083333" y="0.083333" width="0.166667" height="0.166667" fill="#0d1117"/>`
-      : '';
-    const visibilityAttrs = k >= 3 ? ' opacity="0"' : '';
-    let opacityAnim = '';
-    if (k >= 3) {
-      const unlockStep = timeline.find((entry) => entry.length > k)?.step;
-      if (unlockStep === undefined) {
-        throw new Error(`Internal error: segment ${k} never becomes part of the snake`);
-      }
-      opacityAnim = `<animate attributeName="opacity" calcMode="discrete" dur="${durationMs}ms" begin="0ms" repeatCount="indefinite" values="0;1;1" keyTimes="0.000000;${keyTime(unlockStep)};1.000000"/>`;
-    }
-
-    snakeMarkup.push(
-      `<g${visibilityAttrs}>${opacityAnim}<rect${isHead ? ' id="snake-head"' : ''} x="${coord(-cell / (2 * step))}" y="${coord(-cell / (2 * step))}" width="${coord(cell / step)}" height="${coord(cell / step)}" rx="${coord(2 / step)}" fill="${fill}"><animateMotion dur="${durationMs}ms" begin="0ms" repeatCount="indefinite" calcMode="discrete" keyTimes="${keyTimes}" keyPoints="${pathPointsFor(k)}"><mpath href="#snakePath"/></animateMotion></rect>${eyes}</g>`
-    );
-  }
-
-  const gridWidth = cols * step - gap; // 622
-  const gridHeight = rows * step - gap; // 82
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="52 Week GitHub Contribution Snake" data-steps="${totalSteps}" data-movement-steps="${movementSteps}" data-path-prefix="${prefixSteps}" data-step-ms="${STEP_MS}" data-grid-x="${gridX}" data-grid-y="${gridY}" data-cell-step="${step}" data-cell-size="${cell}" data-empty-color="${levelColors[0]}">
-  <defs>
-    <path id="snakePath" d="${pathStr}"/>
-    <clipPath id="act-playfield">
-      <rect x="${gridX - 2}" y="${gridY - 4}" width="${gridWidth + 4}" height="${gridHeight + 8}" rx="3"/>
-    </clipPath>
-  </defs>
-
+  const gridWidth = cols * step - gap;
+  const gridHeight = rows * step - gap;
+  const staticSvg = (snake = '', metadata = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="52 Week GitHub Contribution Snake" data-grid-x="${gridX}" data-grid-y="${gridY}" data-cell-step="${step}" data-cell-size="${cell}" data-empty-color="${levelColors[0]}"${metadata}>
   <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${COLORS.bgCard}" stroke="${COLORS.border}" stroke-width="1.5"/>
   <text x="28" y="34" fill="${COLORS.green}" font-family="${FONT_MONO}" font-size="11.5" font-weight="700" letter-spacing="1.4">&gt; ACTIVITY</text>
 
-  <!-- Playfield: 52x7 grid + snake above grid -->
-  <g clip-path="url(#act-playfield)" shape-rendering="crispEdges" transform="translate(${gridX + cell / 2} ${gridY + cell / 2}) scale(${step})">
-    ${cellMarkup.join('')}
-    ${snakeMarkup.join('')}
-  </g>
+  ${cellMarkup.join('\n  ')}
+  ${snake}
 
   <text x="28" y="176" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10.5">snake eats my contributions · 52 weeks</text>
 
-  <!-- Right: 3 Evenly Spaced Stats Vertically Centered Next to Grid -->
   <g>
     <text x="684" y="60" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10" font-weight="700" letter-spacing="1">CURRENT STREAK</text>
     <text x="684" y="80" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="17" font-weight="700">${data.currentStreak} ${data.currentStreak === 1 ? 'day' : 'days'}</text>
@@ -3138,21 +2965,115 @@ function renderActivitySvg(data) {
     <text x="684" y="172" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="17" font-weight="700">${data.totalContributions}</text>
   </g>
 </svg>`;
+  const staticGridSvg = staticSvg();
 
-  // Verify before returning so activity.svg is never overwritten if any check fails
-  verifyTimelineAndSvg({
-    timeline,
-    movementSteps,
-    svg,
-    cols,
-    rows,
-    gridCounts,
-    stepMs: STEP_MS,
-    durationMs,
-    emptyColor: levelColors[0],
-  });
+  try {
+    if (new TextEncoder().encode(staticGridSvg).length >= 1024 * 1024) {
+      throw new Error('static grid with stats exceeds 1 MB');
+    }
 
-  return svg;
+    // Collect all food cells and sort by count ASCENDING, tie-breaking by oldest date first.
+    const foods = [];
+    for (let c = 0; c < cols; c++) {
+      for (let r = 0; r < rows; r++) {
+        const count = gridCounts[c][r];
+        if (count > 0) {
+          foods.push({
+            col: c,
+            row: r,
+            count,
+            date: gridDates[c][r],
+            lvl: levelFor(count),
+          });
+        }
+      }
+    }
+    foods.sort((a, b) => {
+      if (a.count !== b.count) return a.count - b.count;
+      const dCmp = a.date.localeCompare(b.date);
+      if (dCmp !== 0) return dCmp;
+      return a.col - b.col || a.row - b.row;
+    });
+
+    const { timeline, movementSteps } = simulateSnakeTimeline({ cols, rows, foods });
+    const totalSteps = timeline.length - 1;
+    const durationMs = totalSteps * STEP_MS;
+    const maxLen = Math.max(...timeline.map((entry) => entry.length));
+    const prefixSteps = maxLen - 1;
+    const keyTime = (stepIndex) => (stepIndex / totalSteps).toFixed(6);
+    const keyTimes = Array.from({ length: totalSteps + 1 }, (_, s) => keyTime(s)).join(';');
+
+    const pathCells = [];
+    for (let k = prefixSteps; k > 0; k--) {
+      pathCells.push([timeline[0].headX - k, timeline[0].headY]);
+    }
+    for (let s = 0; s <= movementSteps; s++) {
+      pathCells.push([timeline[s].headX, timeline[s].headY]);
+    }
+    const pathParts = [`M${pathCells[0][0]},${pathCells[0][1]}`];
+    let pathIndex = 1;
+    while (pathIndex < pathCells.length) {
+      const dc = pathCells[pathIndex][0] - pathCells[pathIndex - 1][0];
+      const dr = pathCells[pathIndex][1] - pathCells[pathIndex - 1][1];
+      let run = 1;
+      while (
+        pathIndex + run < pathCells.length &&
+        pathCells[pathIndex + run][0] - pathCells[pathIndex + run - 1][0] === dc &&
+        pathCells[pathIndex + run][1] - pathCells[pathIndex + run - 1][1] === dr
+      ) {
+        run++;
+      }
+      if (dc !== 0) pathParts.push(`h${dc * run}`);
+      else pathParts.push(`v${dr * run}`);
+      pathIndex += run;
+    }
+
+    const pathStr = pathParts.join('');
+    const pathLength = pathCells.length - 1;
+    const dashArrays = timeline.map((entry) => `${entry.length - 1} ${pathCells.length}`).join(';');
+    const dashOffsets = timeline
+      .map((entry, s) => -(prefixSteps + Math.min(s, movementSteps) - (entry.length - 1)))
+      .join(';');
+    const keyPoints = timeline
+      .map((__, s) =>
+        Number(
+          (
+            (prefixSteps + Math.min(s, movementSteps)) /
+            pathLength
+          ).toFixed(6)
+        ).toString()
+      )
+      .join(';');
+    const transform = `translate(${gridX + cell / 2} ${gridY + cell / 2}) scale(${step})`;
+    const snakeMarkup = `<g transform="${transform}" shape-rendering="crispEdges">
+    <path id="snakePath" d="${pathStr}" pathLength="${pathLength}" fill="none" stroke="#26a641" stroke-width="0.72" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${dashArrays.split(';')[0]}" stroke-dashoffset="${dashOffsets[0]}"><animate attributeName="stroke-dasharray" calcMode="discrete" dur="${durationMs}ms" begin="0ms" repeatCount="indefinite" values="${dashArrays}" keyTimes="${keyTimes}"/><animate attributeName="stroke-dashoffset" calcMode="discrete" dur="${durationMs}ms" begin="0ms" repeatCount="indefinite" values="${dashOffsets}" keyTimes="${keyTimes}"/></path>
+    <g id="snake-head" fill="#39d353"><animateMotion dur="${durationMs}ms" begin="0ms" repeatCount="indefinite" calcMode="discrete" keyTimes="${keyTimes}" keyPoints="${keyPoints}"><mpath href="#snakePath"/></animateMotion><rect x="${coord(-cell / (2 * step))}" y="${coord(-cell / (2 * step))}" width="${coord(cell / step)}" height="${coord(cell / step)}" rx="${coord(2 / step)}"/><rect x="0.083333" y="-0.25" width="0.166667" height="0.166667" fill="#0d1117"/><rect x="0.083333" y="0.083333" width="0.166667" height="0.166667" fill="#0d1117"/></g>
+  </g>`;
+    const metadata = ` data-steps="${totalSteps}" data-movement-steps="${movementSteps}" data-path-prefix="${prefixSteps}" data-step-ms="${STEP_MS}"`;
+    const svg = staticSvg(snakeMarkup, metadata);
+
+    verifyTimelineAndSvg({
+      timeline,
+      movementSteps,
+      svg,
+      cols,
+      rows,
+      gridCounts,
+      stepMs: STEP_MS,
+      durationMs,
+      levelColors,
+      levelFor,
+    });
+
+    if (new TextEncoder().encode(svg).length >= 1024 * 1024) {
+      throw new Error('animated activity SVG exceeds 1 MB');
+    }
+    return svg;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(`SNAKE SKIPPED: ${reason}`);
+    return staticGridSvg;
+  }
 }
 
 function spriteBaseColor(sprite) {
