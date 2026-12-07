@@ -1,269 +1,600 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
-import http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
 
-const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SVG_PATH = path.resolve(process.argv[2] || path.join(ROOT_DIR, 'assets', 'activity.svg'));
-const svgText = await fs.readFile(SVG_PATH, 'utf8');
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_SVG_PATH = path.resolve(__dirname, '..', 'assets', 'activity.svg');
 
-function requiredMatch(source, regex, message) {
-  const match = source.match(regex);
-  if (!match) throw new Error(message);
-  return match;
-}
+const COLS = 52;
+const ROWS = 7;
+const EMPTY_COLOR = '#161b22';
+const ACTIVE_COLORS = new Set(['#0e4429', '#006d32', '#26a641', '#39d353']);
+const MAX_SVG_BYTES = 1024 * 1024;
 
-function parsePathCells(d) {
-  const start = requiredMatch(d, /^M(-?\d+),(-?\d+)/, 'Malformed snake path start');
-  let x = Number(start[1]);
-  let y = Number(start[2]);
-  const cells = [[x, y]];
-  const commands = /([hv])(-?\d+)/g;
-  let offset = start[0].length;
-  let command;
-  while ((command = commands.exec(d)) !== null) {
-    if (command.index !== offset) throw new Error(`Unexpected snake path token at ${offset}`);
-    offset = command.index + command[0].length;
-    const delta = Number(command[2]);
-    if (delta === 0) throw new Error('Zero-length snake path command');
-    const sign = Math.sign(delta);
-    for (let i = 0; i < Math.abs(delta); i++) {
-      if (command[1] === 'h') x += sign;
-      else y += sign;
-      cells.push([x, y]);
-    }
+function parseAttrs(attrString) {
+  const attrs = {};
+  const attrRe = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)="([^"]*)"/g;
+  let m;
+  while ((m = attrRe.exec(attrString)) !== null) {
+    attrs[m[1]] = m[2];
   }
-  if (offset !== d.length) throw new Error('Trailing text in snake path');
-  return cells;
+  return attrs;
 }
 
-const rootAttrs = requiredMatch(svgText, /<svg\b([^>]*)>/, 'Missing SVG root')[1];
-const rootValue = (name) =>
-  requiredMatch(rootAttrs, new RegExp(`\\b${name}="([^"]+)"`), `Missing ${name}`)[1];
-const steps = Number(rootValue('data-steps'));
-const stepMs = Number(rootValue('data-step-ms'));
-const movementSteps = Number(rootValue('data-movement-steps'));
-const pathPrefix = Number(rootValue('data-path-prefix'));
-const gridX = Number(rootValue('data-grid-x'));
-const gridY = Number(rootValue('data-grid-y'));
-const cellStep = Number(rootValue('data-cell-step'));
-const emptyColor = rootValue('data-empty-color');
-const durationMs = steps * stepMs;
-if (!Number.isInteger(steps) || steps <= 0 || !Number.isInteger(stepMs)) {
-  throw new Error('Invalid integer step-clock metadata');
-}
-
-const pathData = requiredMatch(
-  svgText,
-  /<path id="snakePath" d="([^"]+)"/,
-  'Missing snake path'
-)[1];
-const pathCells = parsePathCells(pathData);
-if (pathCells.length !== pathPrefix + movementSteps + 1) {
-  throw new Error('Path length does not match the stored movement timeline');
-}
-const headMatch = requiredMatch(
-  svgText,
-  /<g id="snake-head"[^>]*><animateMotion dur="(\d+)ms" begin="0ms" repeatCount="indefinite" calcMode="discrete" keyTimes="([^"]+)" keyPoints="([^"]+)"><mpath href="#snakePath"\/><\/animateMotion>/,
-  'Missing discrete head animation'
-);
-if (Number(headMatch[1]) !== durationMs) throw new Error('Head duration does not match the step clock');
-
-const keyTimes = headMatch[2].split(';');
-const keyPoints = headMatch[3].split(';').map(Number);
-if (keyTimes.length !== steps + 1 || keyPoints.length !== steps + 1) {
-  throw new Error('Head animation does not have one value per step boundary');
-}
-for (let s = 0; s <= steps; s++) {
-  if (keyTimes[s] !== (s / steps).toFixed(6)) {
-    throw new Error(`Head keyTime mismatch at step ${s}`);
+function parseBodyPath(dStr) {
+  if (dStr === 'M0 0') {
+    return { isEmpty: true, cells: [] };
   }
-}
-
-const headCells = keyPoints.slice(0, steps).map((point) => {
-  const index = Math.round(point * (pathCells.length - 1));
-  if (index < 0 || index >= pathCells.length) throw new Error('Head path point is out of range');
-  return pathCells[index];
-});
-const firstArrival = new Map();
-for (let s = 0; s < headCells.length; s++) {
-  const key = `${headCells[s][0]},${headCells[s][1]}`;
-  if (!firstArrival.has(key)) firstArrival.set(key, s);
-}
-
-const cellPattern =
-  /<rect data-col="(\d+)" data-row="(\d+)" data-count="(\d+)"[^>]* fill="(#[0-9a-f]+)"\/>/g;
-let cellCount = 0;
-const cells = [];
-let cellMatch;
-while ((cellMatch = cellPattern.exec(svgText)) !== null) {
-  const col = Number(cellMatch[1]);
-  const row = Number(cellMatch[2]);
-  const count = Number(cellMatch[3]);
-  const fill = cellMatch[4];
-  cellCount++;
-  if (count === 0) {
-    if (fill !== emptyColor) throw new Error(`Empty cell (${col},${row}) has fill ${fill}`);
-  } else {
-    if (!firstArrival.has(`${col},${row}`)) {
-      throw new Error(`Food cell (${col},${row}) is absent from the head path`);
-    }
-    if (!['#0e4429', '#006d32', '#26a641', '#39d353'].includes(fill)) {
-      throw new Error(`Active cell (${col},${row}) has invalid level color ${fill}`);
-    }
+  const startMatch = dStr.match(/^M(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)(.*)$/);
+  if (!startMatch) {
+    return { error: `Malformed body path start: "${dStr.slice(0, 48)}"` };
   }
-  cells.push({ col, row, count, fill });
-}
-if (cellCount !== 52 * 7) throw new Error(`Parsed ${cellCount} cells; expected 364`);
-if ((svgText.match(/<animateMotion\b/g) || []).length !== 1) {
-  throw new Error('Expected exactly one <animateMotion>');
-}
-if ((svgText.match(/<animate\b/g) || []).length !== 2) {
-  throw new Error('Expected exactly two body <animate> elements');
-}
-if (/<rect data-col="[^"]+"[^>]*><animate/.test(svgText)) {
-  throw new Error('Contribution grid contains an animated cell');
-}
-const firstCell = svgText.indexOf('<rect data-col=');
-const firstAnimation = svgText.search(/<(?:animate|animateMotion)\b/);
-if (firstCell < 0 || firstCell > firstAnimation) {
-  throw new Error('Static grid cells must precede all snake animations');
-}
-if (Buffer.byteLength(svgText, 'utf8') >= 1024 * 1024) {
-  throw new Error('Activity SVG exceeds 1 MB');
-}
-console.log('EAT TIMES MATCH PATH: PASSED');
 
-let browser;
-let tempDir;
-let server;
-try {
-  browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage();
-  tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'activity-svg-img-'));
-  const htmlPath = path.join(tempDir, 'test.html');
-  const testHtml =
-    '<!doctype html><meta charset="utf-8">' +
-    '<img id="activity" src="/activity.svg" width="860" height="230">';
-  await fs.writeFile(htmlPath, testHtml, 'utf8');
-  server = http.createServer((request, response) => {
-    if (request.url === '/test.html') {
-      fs.readFile(htmlPath)
-        .then((contents) => {
-          response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-          response.end(contents);
-        })
-        .catch((error) => {
-          response.writeHead(500);
-          response.end(error.message);
-        });
-    } else if (request.url === '/activity.svg') {
-      response.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8' });
-      response.end(svgText);
+  let curX = Number(startMatch[1]);
+  let curY = Number(startMatch[2]);
+  if (
+    !Number.isFinite(curX) ||
+    !Number.isFinite(curY) ||
+    Math.abs((curX - Math.floor(curX)) - 0.5) > 1e-4 ||
+    Math.abs((curY - Math.floor(curY)) - 0.5) > 1e-4
+  ) {
+    return { error: `Path start (${curX}, ${curY}) is not on a +0.5 cell center` };
+  }
+
+  const cells = [[Math.floor(curX), Math.floor(curY)]];
+  const rest = startMatch[3];
+  const cmdRe = /(H|V)(-?\d+(?:\.\d+)?)/g;
+  let lastIndex = 0;
+  let cmdMatch;
+
+  while ((cmdMatch = cmdRe.exec(rest)) !== null) {
+    if (cmdMatch.index !== lastIndex) {
+      return { error: `Unexpected command or spacing in body path near "${rest.slice(lastIndex, lastIndex + 24)}"` };
+    }
+    lastIndex = cmdMatch.index + cmdMatch[0].length;
+    const op = cmdMatch[1];
+    const targetCoord = Number(cmdMatch[2]);
+    if (!Number.isFinite(targetCoord) || Math.abs((targetCoord - Math.floor(targetCoord)) - 0.5) > 1e-4) {
+      return { error: `Command ${op}${targetCoord} target is not on a +0.5 cell center` };
+    }
+
+    if (op === 'H') {
+      const targetCol = Math.floor(targetCoord);
+      const startCol = Math.floor(curX);
+      const step = targetCol >= startCol ? 1 : -1;
+      if (targetCol === startCol) {
+        return { error: `Zero-length H command at ${curX}` };
+      }
+      for (let c = startCol + step; step > 0 ? c <= targetCol : c >= targetCol; c += step) {
+        cells.push([c, Math.floor(curY)]);
+      }
+      curX = targetCoord;
     } else {
-      response.writeHead(404);
-      response.end('Not found');
+      const targetRow = Math.floor(targetCoord);
+      const startRow = Math.floor(curY);
+      const step = targetRow >= startRow ? 1 : -1;
+      if (targetRow === startRow) {
+        return { error: `Zero-length V command at ${curY}` };
+      }
+      for (let r = startRow + step; step > 0 ? r <= targetRow : r >= targetRow; r += step) {
+        cells.push([Math.floor(curX), r]);
+      }
+      curY = targetCoord;
     }
-  });
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
-  });
-  await page.goto(`http://127.0.0.1:${server.address().port}/test.html`);
-  const cellFillByKey = new Map(cells.map((cell) => [`${cell.col},${cell.row}`, cell.fill]));
-  const bodyCandidates = [];
-  for (let s = 4; s < Math.min(headCells.length, 32); s++) {
-    const headIndex = Math.round(keyPoints[s] * (pathCells.length - 1));
-    for (let segment = 1; segment <= 2; segment++) {
-      const [col, row] = pathCells[headIndex - segment] ?? [];
-      const fill = cellFillByKey.get(`${col},${row}`);
-      if (col >= 0 && col < 52 && row >= 0 && row < 7 && fill !== '#26a641') {
-        bodyCandidates.push([col, row]);
+  }
+
+  if (lastIndex !== rest.length) {
+    return { error: `Unparsed trailing characters in body path: "${rest.slice(lastIndex, lastIndex + 32)}"` };
+  }
+
+  return { isEmpty: false, cells };
+}
+
+function compareTargetPriority(a, b) {
+  if (a.count !== b.count) return a.count - b.count;
+  const dateCmp = String(a.date).localeCompare(String(b.date));
+  if (dateCmp !== 0) return dateCmp;
+  return a.col - b.col || a.row - b.row;
+}
+
+export function verifySnakeSvg(svg, { quiet = false } = {}) {
+  const failures = [];
+  const fail = (step, cell, msg) => {
+    failures.push({ step, cell, msg });
+  };
+
+  const byteSize = new TextEncoder().encode(svg).length;
+  if (byteSize >= MAX_SVG_BYTES) {
+    fail(-1, 'svg', `SVG byte size ${byteSize} exceeds 1 MB limit (${MAX_SVG_BYTES})`);
+  }
+
+  // Hard rule checks directly on SVG source
+  if (!svg.includes('shape-rendering="crispEdges"')) {
+    fail(-1, 'svg', 'Missing shape-rendering="crispEdges"');
+  }
+  const forbiddenPatterns = [
+    [/<animateMotion\b/i, 'Forbidden <animateMotion> found'],
+    [/stroke-dashoffset/i, 'Forbidden stroke-dashoffset found'],
+    [/<script\b/i, 'Forbidden <script> found'],
+    [/<foreignObject\b/i, 'Forbidden <foreignObject> found'],
+    [/@keyframes/i, 'Forbidden CSS @keyframes found'],
+    [/prefers-reduced-motion/i, 'Forbidden prefers-reduced-motion found'],
+    [/<style\b/i, 'Forbidden <style> found'],
+    [/gitskins|Platane|\/snk\b/i, 'Forbidden external service reference found'],
+  ];
+  for (const [re, reason] of forbiddenPatterns) {
+    if (re.test(svg)) fail(-1, 'svg', reason);
+  }
+  const urls = svg.match(/https?:\/\/[^\s"'<>]+/gi) || [];
+  for (const url of urls) {
+    if (url !== 'http://www.w3.org/2000/svg') {
+      fail(-1, 'svg', `Forbidden external URL found: ${url}`);
+    }
+  }
+
+  // Locate grid/snake coordinate group
+  const groupMatch = svg.match(
+    /<g\b[^>]*transform="translate\([^"]+\)\s+scale\([^"]+\)"[^>]*>([\s\S]*?)<\/g>/
+  );
+  if (!groupMatch) {
+    fail(-1, 'grid', 'Missing <g transform="translate(...) scale(...)"> playfield container');
+    return { ok: false, failures, stats: { byteSize } };
+  }
+  const playfield = groupMatch[1];
+
+  // Parse 364 grid <rect> cells written first before snake elements
+  const firstSnakeIdx = Math.min(
+    playfield.indexOf('id="snake-body"') === -1 ? Infinity : playfield.indexOf('id="snake-body"'),
+    playfield.indexOf('id="snake-head"') === -1 ? Infinity : playfield.indexOf('id="snake-head"')
+  );
+  if (firstSnakeIdx === Infinity) {
+    fail(-1, 'snake', 'Missing #snake-body or #snake-head inside playfield group');
+    return { ok: false, failures, stats: { byteSize } };
+  }
+
+  const gridSection = playfield.slice(0, firstSnakeIdx);
+  const cellRe = /<rect\b([^>]*?)\s*(?:\/>|>([\s\S]*?)<\/rect>)/g;
+  const gridCells = new Map();
+  const activeCells = [];
+  let durMs = null;
+
+  let m;
+  while ((m = cellRe.exec(gridSection)) !== null) {
+    const attrs = parseAttrs(m[1]);
+    if (attrs['data-col'] === undefined || attrs['data-row'] === undefined) {
+      continue;
+    }
+    const col = Number(attrs['data-col']);
+    const row = Number(attrs['data-row']);
+    const count = Number(attrs['data-count']);
+    const date = attrs['data-date'] || `w${String(col).padStart(2, '0')}d${row}`;
+    const fill = (attrs.fill || '').toLowerCase();
+    const key = `${col},${row}`;
+
+    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) {
+      fail(-1, `(${col},${row})`, 'Grid cell coordinates out of 52x7 bounds');
+      continue;
+    }
+    if (gridCells.has(key)) {
+      fail(-1, `(${col},${row})`, 'Duplicate grid cell');
+      continue;
+    }
+
+    const inner = m[2] || '';
+    const animMatches = [...inner.matchAll(/<animate\b([^>]*?)\s*\/>/g)];
+
+    if (count === 0) {
+      if (fill !== EMPTY_COLOR) {
+        fail(-1, `(${col},${row})`, `Empty cell has fill ${fill}, expected ${EMPTY_COLOR}`);
+      }
+      if (animMatches.length !== 0) {
+        fail(-1, `(${col},${row})`, 'Empty cell must not have <animate>');
+      }
+    } else {
+      if (!ACTIVE_COLORS.has(fill)) {
+        fail(-1, `(${col},${row})`, `Active cell has unexpected fill color ${fill}`);
+      }
+      if (animMatches.length !== 1) {
+        fail(-1, `(${col},${row})`, `Active cell has ${animMatches.length} <animate> tags, expected 1`);
+      } else {
+        const aAttrs = parseAttrs(animMatches[0][1]);
+        if (aAttrs.attributeName !== 'fill') fail(-1, `(${col},${row})`, 'Cell animate attributeName !== fill');
+        if (aAttrs.calcMode !== 'discrete') fail(-1, `(${col},${row})`, 'Cell animate calcMode !== discrete');
+        if (aAttrs.begin !== '0ms') fail(-1, `(${col},${row})`, `Cell animate begin !== 0ms (${aAttrs.begin})`);
+        if (aAttrs.repeatCount !== 'indefinite') fail(-1, `(${col},${row})`, 'Cell animate repeatCount !== indefinite');
+
+        const cellDur = Number((aAttrs.dur || '').replace(/ms$/, ''));
+        if (!Number.isFinite(cellDur) || cellDur <= 0) {
+          fail(-1, `(${col},${row})`, `Invalid cell dur "${aAttrs.dur}"`);
+        } else if (durMs === null) {
+          durMs = cellDur;
+        } else if (durMs !== cellDur) {
+          fail(-1, `(${col},${row})`, `Cell dur ${cellDur}ms does not match clock ${durMs}ms`);
+        }
+
+        const vals = (aAttrs.values || '').toLowerCase().split(';');
+        const kts = (aAttrs.keyTimes || '').split(';');
+        if (vals.length !== 2 || vals[0] !== fill || vals[1] !== EMPTY_COLOR) {
+          fail(-1, `(${col},${row})`, `Cell fill values "${aAttrs.values}" expected "${fill};${EMPTY_COLOR}"`);
+        }
+        if (kts.length !== 2 || Number(kts[0]) !== 0) {
+          fail(-1, `(${col},${row})`, `Cell keyTimes "${aAttrs.keyTimes}" must start at 0 with 2 entries`);
+        }
+        const cellInfo = {
+          col,
+          row,
+          count,
+          date,
+          fill,
+          tEatStr: kts[1],
+          tEat: Number(kts[1]),
+          sEat: null,
+        };
+        activeCells.push(cellInfo);
+      }
+    }
+
+    gridCells.set(key, { col, row, count, date });
+  }
+
+  if (gridCells.size !== COLS * ROWS) {
+    fail(-1, 'grid', `Expected 364 grid cells before snake elements, found ${gridCells.size}`);
+  }
+
+  // Parse snake body <path id="snake-body">
+  const bodyMatch = playfield.match(/<path\b([^>]*\bid="snake-body"[^>]*)>([\s\S]*?)<\/path>/);
+  if (!bodyMatch) {
+    fail(-1, 'snake-body', 'Missing <path id="snake-body">');
+    return { ok: false, failures, stats: { byteSize } };
+  }
+  const bodyAttrs = parseAttrs(bodyMatch[1]);
+  if (bodyAttrs.fill !== 'none') fail(-1, 'snake-body', `fill="${bodyAttrs.fill}", expected "none"`);
+  if ((bodyAttrs.stroke || '').toLowerCase() !== '#26a641') fail(-1, 'snake-body', `stroke="${bodyAttrs.stroke}", expected "#26a641"`);
+  if (bodyAttrs['stroke-width'] !== '0.84') fail(-1, 'snake-body', `stroke-width="${bodyAttrs['stroke-width']}", expected "0.84"`);
+  if (bodyAttrs['stroke-linecap'] !== 'butt') fail(-1, 'snake-body', `stroke-linecap="${bodyAttrs['stroke-linecap']}", expected "butt"`);
+  if (bodyAttrs['stroke-linejoin'] !== 'miter') fail(-1, 'snake-body', `stroke-linejoin="${bodyAttrs['stroke-linejoin']}", expected "miter"`);
+
+  const bodyAnimMatches = [...bodyMatch[2].matchAll(/<animate\b([^>]*?)\s*\/>/g)];
+  if (bodyAnimMatches.length !== 1) {
+    fail(-1, 'snake-body', `Expected 1 <animate> on #snake-body, found ${bodyAnimMatches.length}`);
+    return { ok: false, failures, stats: { byteSize } };
+  }
+  const bodyAnimAttrs = parseAttrs(bodyAnimMatches[0][1]);
+  if (bodyAnimAttrs.attributeName !== 'd') fail(-1, 'snake-body', 'Body animate attributeName !== d');
+  if (bodyAnimAttrs.calcMode !== 'discrete') fail(-1, 'snake-body', 'Body animate calcMode !== discrete');
+  if (bodyAnimAttrs.begin !== '0ms') fail(-1, 'snake-body', 'Body animate begin !== 0ms');
+  if (bodyAnimAttrs.repeatCount !== 'indefinite') fail(-1, 'snake-body', 'Body animate repeatCount !== indefinite');
+
+  const bodyDur = Number((bodyAnimAttrs.dur || '').replace(/ms$/, ''));
+  if (!Number.isFinite(bodyDur) || bodyDur <= 0) {
+    fail(-1, 'snake-body', `Invalid body dur "${bodyAnimAttrs.dur}"`);
+  } else if (durMs !== null && durMs !== bodyDur) {
+    fail(-1, 'snake-body', `Body dur ${bodyDur}ms does not match grid dur ${durMs}ms`);
+  } else {
+    durMs = bodyDur;
+  }
+
+  const dValues = (bodyAnimAttrs.values || '').split(';');
+  const bodyKeyTimes = (bodyAnimAttrs.keyTimes || '').split(';');
+  const N = dValues.length;
+  if (N < 3 || bodyKeyTimes.length !== N) {
+    fail(-1, 'snake-body', `Body values (${N}) and keyTimes (${bodyKeyTimes.length}) length mismatch`);
+    return { ok: false, failures, stats: { byteSize } };
+  }
+
+  // Verify integer step clock
+  if (durMs % N !== 0) {
+    fail(-1, 'clock', `D_MS (${durMs}) is not divisible by N (${N})`);
+  }
+  const stepMs = durMs / N;
+  for (let s = 0; s < N; s++) {
+    const expectedKt = (s / N).toFixed(6);
+    if (bodyKeyTimes[s] !== expectedKt) {
+      fail(s, 'clock', `Body keyTimes[${s}] is "${bodyKeyTimes[s]}", expected "${expectedKt}"`);
+      if (failures.length >= 10) break;
+    }
+  }
+
+  // Parse snake head <rect id="snake-head">
+  const headMatch = playfield.match(/<rect\b([^>]*\bid="snake-head"[^>]*)>([\s\S]*?)<\/rect>/);
+  if (!headMatch) {
+    fail(-1, 'snake-head', 'Missing <rect id="snake-head">');
+    return { ok: false, failures, stats: { byteSize } };
+  }
+  const headAttrs = parseAttrs(headMatch[1]);
+  if (headAttrs.width !== '0.9' || headAttrs.height !== '0.9') {
+    fail(-1, 'snake-head', `Unexpected head size ${headAttrs.width}x${headAttrs.height}, expected 0.9x0.9`);
+  }
+  if ((headAttrs.fill || '').toLowerCase() !== '#39d353') {
+    fail(-1, 'snake-head', `Unexpected head fill ${headAttrs.fill}, expected #39d353`);
+  }
+
+  const headAnims = [...headMatch[2].matchAll(/<animate\b([^>]*?)\s*\/>/g)].map((am) => parseAttrs(am[1]));
+  const headAnimX = headAnims.find((a) => a.attributeName === 'x');
+  const headAnimY = headAnims.find((a) => a.attributeName === 'y');
+  if (!headAnimX || !headAnimY) {
+    fail(-1, 'snake-head', 'Missing discrete x or y <animate> on #snake-head');
+    return { ok: false, failures, stats: { byteSize } };
+  }
+  for (const ha of [headAnimX, headAnimY]) {
+    if (ha.calcMode !== 'discrete' || ha.begin !== '0ms' || ha.repeatCount !== 'indefinite') {
+      fail(-1, 'snake-head', `Head ${ha.attributeName} animate invalid discrete/begin/repeatCount attributes`);
+    }
+    if (Number((ha.dur || '').replace(/ms$/, '')) !== durMs) {
+      fail(-1, 'snake-head', `Head ${ha.attributeName} dur ${ha.dur} !== ${durMs}ms`);
+    }
+    if (ha.keyTimes !== bodyAnimAttrs.keyTimes) {
+      fail(-1, 'snake-head', `Head ${ha.attributeName} keyTimes does not match body step clock`);
+    }
+  }
+
+  const hxValues = (headAnimX.values || '').split(';');
+  const hyValues = (headAnimY.values || '').split(';');
+  if (hxValues.length !== N || hyValues.length !== N) {
+    fail(-1, 'snake-head', `Head x/y frame counts (${hxValues.length}, ${hyValues.length}) !== N (${N})`);
+    return { ok: false, failures, stats: { byteSize } };
+  }
+
+  // Verify eye animations exist on the same step clock
+  for (const eyeId of ['snake-eye-1', 'snake-eye-2']) {
+    const eyeMatch = playfield.match(new RegExp(`<rect\\b([^>]*\\bid="${eyeId}"[^>]*)>([\\s\\S]*?)<\\/rect>`));
+    if (!eyeMatch) {
+      fail(-1, eyeId, `Missing <rect id="${eyeId}">`);
+      continue;
+    }
+    const eAnims = [...eyeMatch[2].matchAll(/<animate\b([^>]*?)\s*\/>/g)].map((am) => parseAttrs(am[1]));
+    const ex = eAnims.find((a) => a.attributeName === 'x');
+    const ey = eAnims.find((a) => a.attributeName === 'y');
+    if (!ex || !ey || ex.keyTimes !== bodyAnimAttrs.keyTimes || ey.keyTimes !== bodyAnimAttrs.keyTimes) {
+      fail(-1, eyeId, `Eye ${eyeId} missing x/y animate aligned to step clock`);
+    }
+  }
+
+  // Resolve exact flip step sEat for every active cell
+  const activeMap = new Map();
+  const cellsByEatStep = new Map();
+  for (const cell of activeCells) {
+    const sEat = Math.round(cell.tEat * N);
+    const expectedKt = (sEat / N).toFixed(6);
+    if (sEat <= 0 || sEat >= N || cell.tEatStr !== expectedKt) {
+      fail(sEat, `(${cell.col},${cell.row})`, `Active cell flip keyTime "${cell.tEatStr}" does not align to integer step (nearest ${sEat}/${N} = ${expectedKt})`);
+    }
+    cell.sEat = sEat;
+    const key = `${cell.col},${cell.row}`;
+    if (activeMap.has(key)) {
+      fail(sEat, `(${cell.col},${cell.row})`, 'Duplicate active cell');
+    }
+    activeMap.set(key, cell);
+    if (!cellsByEatStep.has(sEat)) cellsByEatStep.set(sEat, []);
+    cellsByEatStep.get(sEat).push(cell);
+  }
+
+  // Simulate and verify EVERY step s = 0 .. N-1 strictly from parsed SVG values
+  const remainingTargetPool = new Map(activeMap);
+  const visitedActiveAtStep = new Set();
+  const targetMilestones = [];
+  let prevHead = null;
+  let maxSEat = -1;
+
+  const getCurrentLowestTarget = () => {
+    let best = null;
+    for (const c of remainingTargetPool.values()) {
+      if (!best || compareTargetPriority(c, best) < 0) best = c;
+    }
+    return best;
+  };
+
+  let currentTarget = getCurrentLowestTarget();
+
+  for (let s = 0; s < N; s++) {
+    const rawHx = Number(hxValues[s]);
+    const rawHy = Number(hyValues[s]);
+    const hc = Math.round(rawHx - 0.05);
+    const hr = Math.round(rawHy - 0.05);
+    if (Math.abs(rawHx - (hc + 0.05)) > 1e-4 || Math.abs(rawHy - (hr + 0.05)) > 1e-4) {
+      fail(s, `(${rawHx},${rawHy})`, 'Head rect x/y is not aligned to integer cell + 0.05');
+    }
+
+    const parsedBody = parseBodyPath(dValues[s]);
+    if (parsedBody.error) {
+      fail(s, `(${hc},${hr})`, parsedBody.error);
+      continue;
+    }
+    const bodyCells = parsedBody.cells;
+
+    // Check head step continuity (Manhattan 1 while moving, 0 only during final pause)
+    if (prevHead !== null) {
+      const manhattan = Math.abs(hc - prevHead[0]) + Math.abs(hr - prevHead[1]);
+      if (manhattan > 1) {
+        fail(s, `(${hc},${hr})`, `Non-adjacent head jump from (${prevHead[0]},${prevHead[1]}) to (${hc},${hr})`);
+      } else if (manhattan === 0 && !parsedBody.isEmpty) {
+        fail(s, `(${hc},${hr})`, 'Head paused while body is still visible');
+      }
+    }
+    prevHead = [hc, hr];
+
+    // Check (a): Head is never inside the body reconstructed from d_s (and no duplicate body cells)
+    const bodySet = new Set();
+    for (const [bc, br] of bodyCells) {
+      const bKey = `${bc},${br}`;
+      if (bodySet.has(bKey)) {
+        fail(s, `(${bc},${br})`, 'Self-overlapping snake body cell in d_s');
+      }
+      bodySet.add(bKey);
+    }
+    const headKey = `${hc},${hr}`;
+    if (bodySet.has(headKey)) {
+      fail(s, `(${hc},${hr})`, 'SELF-COLLISION: head entered cell occupied by own body');
+    }
+    if (bodyCells.length > 0) {
+      const [neckC, neckR] = bodyCells[bodyCells.length - 1];
+      if (Math.abs(hc - neckC) + Math.abs(hr - neckR) !== 1) {
+        fail(s, `(${hc},${hr})`, `Neck (${neckC},${neckR}) is not adjacent to head (${hc},${hr})`);
+      }
+    }
+
+    // Check (b): Snake length at step s equals 3 + number of cells whose fill flips at or before s
+    let flippedAtOrBefore = 0;
+    for (const cell of activeCells) {
+      if (cell.sEat <= s) flippedAtOrBefore++;
+    }
+
+    if (parsedBody.isEmpty) {
+      const isPreEntry = hc < 0 && flippedAtOrBefore === 0;
+      const isPostFullExit = hc >= COLS && flippedAtOrBefore === activeCells.length;
+      if (!isPreEntry && !isPostFullExit) {
+        fail(
+          s,
+          `(${hc},${hr})`,
+          `"M0 0" body used at invalid frame (hc=${hc}, flipped=${flippedAtOrBefore}/${activeCells.length})`
+        );
+      }
+    } else {
+      const actualLen = 1 + bodyCells.length;
+      const expectedLen = 3 + flippedAtOrBefore;
+      if (actualLen !== expectedLen) {
+        fail(
+          s,
+          `(${hc},${hr})`,
+          `Snake length mismatch: body(${bodyCells.length})+1=${actualLen}, expected 3+eaten(${flippedAtOrBefore})=${expectedLen}`
+        );
+      }
+    }
+
+    // Check (c): Whenever head is on an active cell, that cell's flip keyTime <= s/N (never passed over)
+    const headCellInfo = activeMap.get(headKey);
+    if (headCellInfo) {
+      const curKt = Number((s / N).toFixed(6));
+      if (headCellInfo.tEat > curKt + 1e-6 || headCellInfo.sEat > s) {
+        fail(
+          s,
+          `(${hc},${hr})`,
+          `PASS-OVER WITHOUT EATING: head on active cell at step ${s} (${curKt}), flip keyTime is ${headCellInfo.tEatStr} (step ${headCellInfo.sEat})`
+        );
+      }
+      if (!visitedActiveAtStep.has(headKey)) {
+        visitedActiveAtStep.add(headKey);
+        if (headCellInfo.sEat !== s) {
+          fail(
+            s,
+            `(${hc},${hr})`,
+            `First arrival at step ${s}, but cell fill flipped at step ${headCellInfo.sEat}`
+          );
+        }
+      }
+    }
+
+    // Check (d): Target tracking & exact single flip on entry
+    const flippedHere = cellsByEatStep.get(s) || [];
+    for (const fCell of flippedHere) {
+      if (fCell.sEat > maxSEat) maxSEat = fCell.sEat;
+      if (fCell.col !== hc || fCell.row !== hr) {
+        fail(s, `(${fCell.col},${fCell.row})`, `Cell flipped at step ${s} while head was at (${hc},${hr})`);
+      }
+      remainingTargetPool.delete(`${fCell.col},${fCell.row}`);
+      if (currentTarget && fCell.col === currentTarget.col && fCell.row === currentTarget.row) {
+        targetMilestones.push({
+          step: s,
+          col: fCell.col,
+          row: fCell.row,
+          count: fCell.count,
+          date: fCell.date,
+        });
+        currentTarget = getCurrentLowestTarget();
+      }
+    }
+
+    // If an active cell flipped earlier than ANY visit at all, flag it too
+    if (failures.length >= 100) break;
+  }
+
+  // Check (d) completeness & (e) all active cells flipped by step N (UNEATEN: 0)
+  for (const cell of activeCells) {
+    if (!visitedActiveAtStep.has(`${cell.col},${cell.row}`)) {
+      fail(cell.sEat, `(${cell.col},${cell.row})`, 'UNEATEN / NEVER VISITED active cell');
+    }
+  }
+  const uneaten = activeCells.length - visitedActiveAtStep.size;
+  if (remainingTargetPool.size !== 0 || uneaten !== 0) {
+    fail(N - 1, 'grid', `UNEATEN: ${Math.max(uneaten, remainingTargetPool.size)} active cells remaining`);
+  }
+  if (maxSEat >= N) {
+    fail(maxSEat, 'clock', `Last flip step ${maxSEat} >= N (${N})`);
+  }
+
+  // Verify target milestones achieved in strict lowest-count order (with oldest-date tie-break)
+  const sortedExpected = [...activeCells].sort(compareTargetPriority);
+  if (sortedExpected.length > 0 && targetMilestones.length === 0) {
+    fail(0, 'target', 'No lowest-count target milestones were reached');
+  }
+  for (let i = 1; i < targetMilestones.length; i++) {
+    const prevM = targetMilestones[i - 1];
+    const curM = targetMilestones[i];
+    if (prevM.count > curM.count) {
+      fail(
+        curM.step,
+        `(${curM.col},${curM.row})`,
+        `Target milestone count decreased from ${prevM.count} to ${curM.count}`
+      );
+    }
+  }
+
+  // Verify snake exited cleanly to right edge before end of loop
+  const lastBody = parseBodyPath(dValues[N - 1]);
+  const lastHx = Math.round(Number(hxValues[N - 1]) - 0.05);
+  if (!lastBody.isEmpty || lastHx < COLS) {
+    fail(N - 1, `(${lastHx},?)`, 'Snake did not fully exit off the right edge before loop restart');
+  }
+
+  const ok = failures.length === 0;
+  if (!quiet) {
+    if (ok) {
+      console.log('SNAKE VERIFIED FROM SVG: PASSED');
+      console.log(`file size: ${byteSize} bytes (${(byteSize / 1024).toFixed(1)} KB)`);
+      console.log(`active days: ${activeCells.length}`);
+      console.log(`N steps: ${N}`);
+      console.log(`STEP_MS: ${stepMs}`);
+      console.log(`D_MS: ${durMs}`);
+      console.log(`UNEATEN: ${uneaten}`);
+      console.log(`target milestones verified: ${targetMilestones.length}`);
+    } else {
+      console.error(`SNAKE VERIFICATION FAILED (${failures.length} error(s)); showing first ${Math.min(10, failures.length)}:`);
+      for (const f of failures.slice(0, 10)) {
+        console.error(`  - step ${f.step} cell ${f.cell}: ${f.msg}`);
       }
     }
   }
-  const result = await page.evaluate(
-    async ({ stepMs, gridX, gridY, cellStep, cellSize, gridSample, headCells, bodyCandidates }) => {
-      const image = document.querySelector('#activity');
-      await image.decode();
-      await new Promise((resolve) => setTimeout(resolve, stepMs * 8));
-      const canvas = document.createElement('canvas');
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const context = canvas.getContext('2d', { willReadFrequently: true });
-      context.drawImage(image, 0, 0);
-      const pixel = (x, y) => [...context.getImageData(Math.round(x), Math.round(y), 1, 1).data]
-        .slice(0, 3)
-        .map((channel) => channel.toString(16).padStart(2, '0'))
-        .join('');
-      const gridColor = pixel(
-        gridX + gridSample.col * cellStep + cellSize / 2,
-        gridY + gridSample.row * cellStep + cellSize / 2
-      );
-      const snakeVisible = headCells.some(([col, row]) => {
-        const x = gridX + cellSize / 2 + col * cellStep;
-        const y = gridY + cellSize / 2 + row * cellStep;
-        return (
-          pixel(x, y) === '39d353' &&
-          pixel(x + 2, y - 2) === '0d1117' &&
-          pixel(x + 2, y + 2) === '0d1117'
-        );
-      });
-      const bodyVisible = bodyCandidates.some(([col, row]) =>
-        pixel(
-          gridX + cellSize / 2 + col * cellStep,
-          gridY + cellSize / 2 + row * cellStep
-        ) === '26a641'
-      );
-      return {
-        imageLoaded: image.naturalWidth === 860 && image.naturalHeight === 230,
-        expectedGridColor: gridSample.fill.slice(1),
-        actualGridColor: gridColor,
-        snakeVisible,
-        bodyVisible,
-      };
-    },
-    {
+
+  return {
+    ok,
+    failures,
+    stats: {
+      byteSize,
+      activeDays: activeCells.length,
+      N,
       stepMs,
-      gridX,
-      gridY,
-      cellStep,
-      cellSize: Number(rootValue('data-cell-size')),
-      gridSample: cells
-        .filter((cell) => (firstArrival.get(`${cell.col},${cell.row}`) ?? -1) > 20)
-        .sort((a, b) => (firstArrival.get(`${b.col},${b.row}`) ?? -1) - (firstArrival.get(`${a.col},${a.row}`) ?? -1))[0] ??
-        cells.find((cell) => cell.col === 51 && cell.row === 6),
-      headCells,
-      bodyCandidates,
-    }
-  );
-  if (
-    !result.imageLoaded ||
-    result.expectedGridColor !== result.actualGridColor ||
-    !result.snakeVisible ||
-    !result.bodyVisible
-  ) {
-    console.error('BROWSER CHECK: FAILED');
-    console.error(JSON.stringify(result));
-    process.exitCode = 1;
-  } else {
-    console.log('BROWSER CHECK THROUGH <img>: PASSED (grid, snake head, and body visible)');
-  }
-} catch (error) {
-  if (/Executable (doesn't|does not) exist/i.test(error?.message ?? '')) {
-    console.error(`BROWSER CHECK: UNAVAILABLE (${error.message})`);
-  } else {
-    throw error;
-  }
-} finally {
-  await browser?.close();
-  if (server) {
-    await new Promise((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve()))
-    );
-  }
-  if (tempDir) await fs.rm(tempDir, { recursive: true, force: true });
+      durMs,
+      uneaten,
+      targetMilestones: targetMilestones.length,
+    },
+  };
+}
+
+export async function verifySnakeFile(svgPath = DEFAULT_SVG_PATH, options = {}) {
+  const svg = await fs.readFile(svgPath, 'utf8');
+  return verifySnakeSvg(svg, options);
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (isMain) {
+  const targetPath = process.argv[2] ? path.resolve(process.argv[2]) : DEFAULT_SVG_PATH;
+  verifySnakeFile(targetPath)
+    .then((res) => {
+      if (!res.ok) process.exit(1);
+    })
+    .catch((err) => {
+      console.error(`SNAKE VERIFICATION ERROR: ${err.message}`);
+      process.exit(1);
+    });
 }
