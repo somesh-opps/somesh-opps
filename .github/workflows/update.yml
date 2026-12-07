@@ -2,7 +2,7 @@ name: Refresh Pixel Room Profile
 
 on:
   schedule:
-    - cron: "0 */3 * * *"
+    - cron: '0 2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -19,16 +19,21 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: '20'
 
       - name: Install dependencies
-        run: npm install
+        run: |
+          if [ -f package.json ]; then
+            npm install --no-audit --no-fund
+          else
+            echo "No package.json, skipping install."
+          fi
 
       - name: Generate pixel room SVGs
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT}}
-          GH_PAT: ${{ secrets.GH_PAT}}
-          GITHUB_USERNAME: ${{ github.repository_owner}}
+          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          GITHUB_USERNAME: ${{ github.repository_owner }}
         run: node scripts/generate.mjs
 
       - name: Commit and push changed assets
