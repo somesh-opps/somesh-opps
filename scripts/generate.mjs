@@ -17,6 +17,7 @@ const README_PATH = path.join(ROOT_DIR, 'README.md');
 const USERNAME = process.env.GITHUB_USERNAME || 'somesh-opps';
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_PAT || '';
 const FORCE_SAMPLE = process.argv.includes('--sample');
+const PROJECTS_ONLY = process.argv.includes('--projects-only');
 
 const FONT_MONO =
   "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace";
@@ -1074,13 +1075,20 @@ function applyRepoOverride(repo, overrides) {
 async function resolveSelectedProjects({ config, repoNodes, fetchSingleRepo }) {
   const byExact = new Map(repoNodes.map((r) => [r.name, r]));
   const byLower = new Map(repoNodes.map((r) => [r.name.toLowerCase(), r]));
-  const hiddenSet = new Set(config.hidden);
+  const hiddenLower = new Set(config.hidden.map((name) => name.toLowerCase()));
+  const pinnedLower = new Set(config.pinned.map((name) => name.toLowerCase()));
+  const selfLower = USERNAME.toLowerCase();
+  const seenLower = new Set();
 
-  let selected = [];
+  const selected = [];
+
   if (config.mode === 'manual') {
     for (const pinnedName of config.pinned) {
       if (selected.length >= config.maxProjects) break;
-      let node = byExact.get(pinnedName) || byLower.get(pinnedName.toLowerCase());
+      const lower = pinnedName.toLowerCase();
+      if (seenLower.has(lower)) continue;
+
+      let node = byExact.get(pinnedName) || byLower.get(lower);
       if (!node && fetchSingleRepo) {
         node = await fetchSingleRepo(pinnedName);
       }
@@ -1088,24 +1096,53 @@ async function resolveSelectedProjects({ config, repoNodes, fetchSingleRepo }) {
         console.log(`PROJECT NOT FOUND: ${pinnedName}`);
         continue;
       }
-      selected.push(applyRepoOverride(normalizeRepoItem(node), config.overrides));
+      seenLower.add(node.name.toLowerCase());
+      selected.push({
+        ...applyRepoOverride(normalizeRepoItem(node), config.overrides),
+        source: 'pinned',
+      });
     }
-  } else {
-    const sorted = [...repoNodes]
-      .filter((r) => !hiddenSet.has(r.name))
+  }
+
+  // In auto mode, or when manual mode has fewer than maxProjects entries resolved,
+  // fill remaining slots with highest-starred owned, non-fork, non-archived repos
+  // excluding hidden repos, already-pinned repos, and the profile repo itself.
+  if (selected.length < config.maxProjects) {
+    const candidates = [...repoNodes]
+      .filter((r) => {
+        if (!r || !r.name) return false;
+        const lower = r.name.toLowerCase();
+        if (r.isFork || r.isArchived) return false;
+        if (seenLower.has(lower) || pinnedLower.has(lower)) return false;
+        if (hiddenLower.has(lower)) return false;
+        if (lower === selfLower) return false;
+        return true;
+      })
       .sort((a, b) => {
         const starDiff = (b.stargazerCount ?? b.stars ?? 0) - (a.stargazerCount ?? a.stars ?? 0);
         if (starDiff !== 0) return starDiff;
-        return new Date(b.pushedAt || 0).getTime() - new Date(a.pushedAt || 0).getTime();
+        const pushedDiff = new Date(b.pushedAt || 0).getTime() - new Date(a.pushedAt || 0).getTime();
+        if (pushedDiff !== 0) return pushedDiff;
+        return a.name.localeCompare(b.name);
       });
-    selected = sorted
-      .slice(0, config.maxProjects)
-      .map((r) => applyRepoOverride(normalizeRepoItem(r), config.overrides));
+
+    for (const node of candidates) {
+      if (selected.length >= config.maxProjects) break;
+      seenLower.add(node.name.toLowerCase());
+      selected.push({
+        ...applyRepoOverride(normalizeRepoItem(node), config.overrides),
+        source: 'auto-filled',
+      });
+    }
   }
 
-  console.log(`[projects] mode=${config.mode} maxProjects=${config.maxProjects} count=${selected.length}`);
+  const pinnedCount = selected.filter((p) => p.source === 'pinned').length;
+  const autoCount = selected.filter((p) => p.source === 'auto-filled').length;
+  console.log(
+    `[projects] mode=${config.mode} maxProjects=${config.maxProjects} count=${selected.length} (pinned=${pinnedCount}, auto-filled=${autoCount})`
+  );
   selected.forEach((p, idx) => {
-    console.log(`  ${idx + 1}. ${p.name} (★ ${p.stars}, ${p.language})`);
+    console.log(`  ${idx + 1}. ${p.name} [${p.source}] (★ ${p.stars}, ${p.language})`);
   });
   return selected;
 }
@@ -2156,8 +2193,12 @@ function renderProjectCardSvg(repo, index) {
   <text x="114" y="132" fill="${COLORS.green}" font-family="${FONT_MONO}" font-size="12" font-weight="700">★ ${repo.stars}</text>
 
   <!-- Bottom Right: Language Dot + Name -->
-  <circle cx="322" cy="128" r="4.5" fill="${escapeXml(repo.languageColor)}" />
-  <text x="402" y="132" text-anchor="end" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="11.5">${escapeXml(truncate(repo.language, 12))}</text>
+  ${(() => {
+    const langLabel = truncate(repo.language, 14);
+    const dotCx = Number((402 - langLabel.length * 6.9 - 10).toFixed(1));
+    return `<circle cx="${dotCx}" cy="128" r="4.5" fill="${escapeXml(repo.languageColor)}" />
+  <text x="402" y="132" text-anchor="end" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="11.5">${escapeXml(langLabel)}</text>`;
+  })()}
 </svg>`;
 }
 
@@ -3134,7 +3175,104 @@ async function updateReadmeTechStack() {
   }
 }
 
+async function syncProjectCardsAndReadme(repos) {
+  await fs.mkdir(ASSETS_DIR, { recursive: true });
+  const existing = await fs.readdir(ASSETS_DIR);
+  for (const name of existing) {
+    const m = name.match(/^card-(\d+)\.svg$/);
+    if (m && Number(m[1]) >= repos.length) {
+      await fs.unlink(path.join(ASSETS_DIR, name));
+      console.log(`[ok] Removed stale ${path.join('assets', name)}`);
+    }
+  }
+  for (let i = 0; i < repos.length; i++) {
+    const outPath = path.join(ASSETS_DIR, `card-${i}.svg`);
+    const content = renderProjectCardSvg(repos[i], i).trim() + '\n';
+    await fs.writeFile(outPath, content, 'utf8');
+    console.log(`[ok] Wrote ${path.relative(ROOT_DIR, outPath)}`);
+  }
+  await updateReadmeProjectsTable(repos);
+}
+
+async function fetchProjectsOnly() {
+  const projectsConfig = await loadProjectsConfig();
+  if (FORCE_SAMPLE) {
+    console.log('USING SAMPLE DATA');
+    return resolveSelectedProjects({
+      config: projectsConfig,
+      repoNodes: SAMPLE_DATA.repos,
+      fetchSingleRepo: null,
+    });
+  }
+  if (!TOKEN) {
+    console.error('PROJECTS: real data fetch FAILED: GITHUB_TOKEN and GH_PAT are not set');
+    process.exit(1);
+  }
+  const repoQuery = `
+    query ($login: String!, $cursor: String) {
+      user(login: $login) {
+        repositories(
+          first: 100
+          after: $cursor
+          ownerAffiliations: OWNER
+          isFork: false
+          orderBy: { field: STARGAZERS, direction: DESC }
+        ) {
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            name
+            description
+            stargazerCount
+            pushedAt
+            url
+            isArchived
+            primaryLanguage { name color }
+          }
+        }
+      }
+    }
+  `;
+  const singleQuery = `
+    query ($login: String!, $name: String!) {
+      repository(owner: $login, name: $name) {
+        name
+        description
+        stargazerCount
+        pushedAt
+        url
+        isArchived
+        primaryLanguage { name color }
+      }
+    }
+  `;
+  const repoNodes = [];
+  let cursor = null;
+  do {
+    const res = await graphqlRequest(repoQuery, { login: USERNAME, cursor });
+    const conn = res?.user?.repositories;
+    if (!conn) throw new Error(`User "${USERNAME}" not found`);
+    repoNodes.push(...(conn.nodes || []));
+    cursor = conn.pageInfo?.hasNextPage ? conn.pageInfo.endCursor : null;
+  } while (cursor);
+
+  const fetchSingleRepo = async (repoName) => {
+    try {
+      const resSingle = await graphqlRequest(singleQuery, { login: USERNAME, name: repoName });
+      return resSingle?.repository || null;
+    } catch {
+      return null;
+    }
+  };
+  return resolveSelectedProjects({ config: projectsConfig, repoNodes, fetchSingleRepo });
+}
+
 async function main() {
+  if (PROJECTS_ONLY) {
+    const repos = await fetchProjectsOnly();
+    await syncProjectCardsAndReadme(repos);
+    return;
+  }
+
   const techStackConfig = await loadTechStackConfig();
   const configuredItems = (techStackConfig.groups || []).flatMap((group) => group.items || []);
   const spriteEntries = await Promise.all(

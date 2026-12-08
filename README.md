@@ -39,8 +39,20 @@
       </a>
     </td>
     <td width="50%">
-      <a href="https://github.com/somesh-opps/Symtomate">
-        <img src="./assets/card-3.svg" width="100%" alt="Symtomate" />
+      <a href="https://github.com/somesh-opps/MoneyMirrorAI">
+        <img src="./assets/card-3.svg" width="100%" alt="MoneyMirrorAI" />
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <a href="https://github.com/somesh-opps/SmartPark">
+        <img src="./assets/card-4.svg" width="100%" alt="SmartPark" />
+      </a>
+    </td>
+    <td width="50%">
+      <a href="https://github.com/somesh-opps/someshkumarsahoo.github.io">
+        <img src="./assets/card-5.svg" width="100%" alt="someshkumarsahoo.github.io" />
       </a>
     </td>
   </tr>
