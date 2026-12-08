@@ -13,7 +13,7 @@
 
   <!-- Right: Repo Name, 3-line Description, Footer -->
   <text x="114" y="38" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="14" font-weight="700">MoneyMirrorAI</text>
-  <text x="114" y="62" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="11.5">Upload Your Transactions →</text><text x="114" y="79" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="11.5">Understand Your Future in Under 60</text><text x="114" y="96" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="11.5">Seconds</text>
+  <text x="114" y="62" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="11.5">MoneyMirror transforms raw bank</text><text x="114" y="79" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="11.5">transactions into a living,</text><text x="114" y="96" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="11.5">breathing financial portrait — comp…</text>
 
   <!-- Bottom Left: Green Star Count -->
   <text x="114" y="132" fill="#3fb950" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="12" font-weight="700">★ 2</text>
