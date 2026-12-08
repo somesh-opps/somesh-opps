@@ -48,10 +48,10 @@
       "name": "LANGUAGES",
       "items": [
         { "name": "Dart", "level": "auto", "size": 16 },
-        { "name": "TypeScript", "level": "auto", "size": 16 },
         { "name": "Python", "level": "auto", "size": 16 },
         { "name": "C++", "level": "auto", "size": 16 },
-        { "name": "C", "level": "auto", "size": 16 }
+        { "name": "C", "level": "auto", "size": 16 },
+        { "name": "TypeScript", "level": "auto", "size": 16 }
       ]
     }
   ],
