@@ -82,7 +82,7 @@
       <rect data-col="10" data-row="0" data-count="4" data-date="2026-02-22" x="10.08" y="0.08" width="0.84" height="0.84" rx="0.16" fill="#006d32"><animate attributeName="fill" calcMode="discrete" dur="63240ms" begin="0ms" repeatCount="indefinite" values="#006d32;#161b22" keyTimes="0;0.430740"/></rect>
       <rect data-col="10" data-row="1" data-count="0" data-date="2026-02-23" x="10.08" y="1.08" width="0.84" height="0.84" rx="0.16" fill="#161b22"/>
       <rect data-col="10" data-row="2" data-count="0" data-date="2026-02-24" x="10.08" y="2.08" width="0.84" height="0.84" rx="0.16" fill="#161b22"/>
-      <rect data-col="10" data-row="3" data-count="10" data-date="2026-02-25" x="10.08" y="3.08" width="0.84" height="0.84" rx="0.16" fill="#39d353"><animate attributeName="fill" calcMode="discrete" dur="63240ms" begin="0ms" repeatCount="indefinite" values="#39d353;#161b22" keyTimes="0;0.436433"/></rect>
+      <rect data-col="10" data-row="3" data-count="10" data-date="2026-02-25" x="10.08" y="3.08" width="0.84" height="0.84" rx="0.16" fill="#26a641"><animate attributeName="fill" calcMode="discrete" dur="63240ms" begin="0ms" repeatCount="indefinite" values="#26a641;#161b22" keyTimes="0;0.436433"/></rect>
       <rect data-col="10" data-row="4" data-count="0" data-date="2026-02-26" x="10.08" y="4.08" width="0.84" height="0.84" rx="0.16" fill="#161b22"/>
       <rect data-col="10" data-row="5" data-count="0" data-date="2026-02-27" x="10.08" y="5.08" width="0.84" height="0.84" rx="0.16" fill="#161b22"/>
       <rect data-col="10" data-row="6" data-count="0" data-date="2026-02-28" x="10.08" y="6.08" width="0.84" height="0.84" rx="0.16" fill="#161b22"/>
@@ -368,7 +368,7 @@
       <rect data-col="50" data-row="6" data-count="0" data-date="2026-12-05" x="50.08" y="6.08" width="0.84" height="0.84" rx="0.16" fill="#161b22"/>
       <rect data-col="51" data-row="0" data-count="60" data-date="2026-12-06" x="51.08" y="0.08" width="0.84" height="0.84" rx="0.16" fill="#39d353"><animate attributeName="fill" calcMode="discrete" dur="63240ms" begin="0ms" repeatCount="indefinite" values="#39d353;#161b22" keyTimes="0;0.352941"/></rect>
       <rect data-col="51" data-row="1" data-count="36" data-date="2026-12-07" x="51.08" y="1.08" width="0.84" height="0.84" rx="0.16" fill="#39d353"><animate attributeName="fill" calcMode="discrete" dur="63240ms" begin="0ms" repeatCount="indefinite" values="#39d353;#161b22" keyTimes="0;0.351044"/></rect>
-      <rect data-col="51" data-row="2" data-count="7" data-date="2026-12-08" x="51.08" y="2.08" width="0.84" height="0.84" rx="0.16" fill="#26a641"><animate attributeName="fill" calcMode="discrete" dur="63240ms" begin="0ms" repeatCount="indefinite" values="#26a641;#161b22" keyTimes="0;0.349146"/></rect>
+      <rect data-col="51" data-row="2" data-count="11" data-date="2026-12-08" x="51.08" y="2.08" width="0.84" height="0.84" rx="0.16" fill="#39d353"><animate attributeName="fill" calcMode="discrete" dur="63240ms" begin="0ms" repeatCount="indefinite" values="#39d353;#161b22" keyTimes="0;0.349146"/></rect>
       <rect data-col="51" data-row="3" data-count="0" data-date="w51d3" x="51.08" y="3.08" width="0.84" height="0.84" rx="0.16" fill="#161b22"/>
       <rect data-col="51" data-row="4" data-count="0" data-date="w51d4" x="51.08" y="4.08" width="0.84" height="0.84" rx="0.16" fill="#161b22"/>
       <rect data-col="51" data-row="5" data-count="0" data-date="w51d5" x="51.08" y="5.08" width="0.84" height="0.84" rx="0.16" fill="#161b22"/>
@@ -391,6 +391,6 @@
     <text x="684" y="126" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="17" font-weight="700">6 days</text>
 
     <text x="684" y="152" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10" font-weight="700" letter-spacing="1">THIS YEAR</text>
-    <text x="684" y="172" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="17" font-weight="700">427</text>
+    <text x="684" y="172" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="17" font-weight="700">431</text>
   </g>
 </svg>
