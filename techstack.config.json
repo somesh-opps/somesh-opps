@@ -8,11 +8,19 @@
           "level": 5
         },
         {
-          "name": "React",
-          "level": 4
+          "name": "FastAPI",
+          "level": 5
         },
         {
-          "name": "FastAPI",
+          "name": "Flask",
+          "level": 5
+        },
+        {
+          "name": "OpenCV",
+          "level": 5
+        },
+        {
+          "name": "React",
           "level": 4
         },
         {
@@ -20,8 +28,8 @@
           "level": 4
         },
         {
-          "name": "Flask",
-          "level": 3
+          "name": "DeepFace",
+          "level": 4
         },
         {
           "name": "TensorFlow",
@@ -29,14 +37,6 @@
         },
         {
           "name": "PyTorch",
-          "level": 3
-        },
-        {
-          "name": "OpenCV",
-          "level": 3
-        },
-        {
-          "name": "DeepFace",
           "level": 3
         },
         {
@@ -78,12 +78,17 @@
       "items": [
         {
           "name": "MongoDB Atlas",
-          "level": 4,
+          "level": 5,
           "icon": "mongodb"
+        },
+        
+        {
+          "name": "Hugging Face",
+          "level": 4
         },
         {
           "name": "Firebase",
-          "level": 3
+          "level": 4
         },
         {
           "name": "Google Cloud",
@@ -91,10 +96,6 @@
         },
         {
           "name": "AWS",
-          "level": 3
-        },
-        {
-          "name": "Hugging Face",
           "level": 3
         },
         {
@@ -107,6 +108,14 @@
       "name": "DEVELOPER TOOLS",
       "items": [
         {
+          "name": "Android Studio",
+          "level": 5
+        },
+        {
+          "name": "Linux",
+          "level": 5
+        },
+        {
           "name": "VS Code Ext",
           "level": 4,
           "icon": "visualstudiocode"
@@ -114,14 +123,6 @@
         {
           "name": "npm",
           "level": 4
-        },
-        {
-          "name": "Android Studio",
-          "level": 3
-        },
-        {
-          "name": "Linux",
-          "level": 3
         },
         {
           "name": "Postman",
@@ -138,15 +139,15 @@
       "items": [
         {
           "name": "Raspberry Pi",
-          "level": 4
+          "level": 5
         },
         {
           "name": "ESP32",
-          "level": 4
+          "level": 5
         },
         {
           "name": "Arduino",
-          "level": 4
+          "level": 5
         }
       ]
     },
@@ -155,19 +156,19 @@
       "items": [
         {
           "name": "Dart",
-          "level": 4
+          "level": 5
         },
         {
           "name": "Python",
-          "level": 4
+          "level": 5
         },
         {
           "name": "C++",
-          "level": 4
+          "level": 5
         },
         {
           "name": "C",
-          "level": 4
+          "level": 5
         },
         {
           "name": "TypeScript",
