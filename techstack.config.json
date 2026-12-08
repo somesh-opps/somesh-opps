@@ -11,6 +11,7 @@
         { "name": "TensorFlow", "level": 3, "size": 16 },
         { "name": "PyTorch", "level": 3, "size": 16 },
         { "name": "OpenCV", "level": 3, "size": 16 },
+        { "name": "DeepFace", "level": 3, "size": 16 },
         { "name": "Keras", "level": 3, "size": 16 },
         { "name": "Pandas", "level": 3, "size": 16 },
         { "name": "NumPy", "level": 3, "size": 16 },
