@@ -23,17 +23,25 @@
       ]
     },
     {
-      "name": "CLOUD AND TOOLS",
+      "name": "CLOUD AND DATABASES",
       "items": [
-        { "name": "MongoDB", "level": 4, "size": 16 },
+        { "name": "MongoDB Atlas", "level": 4, "size": 16 },
         { "name": "Firebase", "level": 3, "size": 16 },
+        { "name": "Google Cloud", "level": 3, "size": 16 },
+        { "name": "AWS", "level": 3, "size": 16 },
+        { "name": "Hugging Face", "level": 3, "size": 16 },
+        { "name": "MySQL", "level": 3, "size": 16 }
+      ]
+    },
+    {
+      "name": "DEVELOPER TOOLS",
+      "items": [
+        { "name": "VS Code Ext", "level": 4, "size": 16 },
+        { "name": "npm", "level": 4, "size": 16 },
         { "name": "Android Studio", "level": 3, "size": 16 },
         { "name": "Linux", "level": 3, "size": 16 },
-        { "name": "Google Cloud", "level": 3, "size": 16 },
-        { "name": "Hugging Face", "level": 3, "size": 16 },
         { "name": "Postman", "level": 3, "size": 16 },
-        { "name": "Docker", "level": 3, "size": 16 },
-        { "name": "MySQL", "level": 3, "size": 16 }
+        { "name": "Docker", "level": 3, "size": 16 }
       ]
     },
     {
@@ -47,11 +55,11 @@
     {
       "name": "LANGUAGES",
       "items": [
-        { "name": "Dart", "level": "auto", "size": 16 },
-        { "name": "Python", "level": "auto", "size": 16 },
-        { "name": "C++", "level": "auto", "size": 16 },
-        { "name": "C", "level": "auto", "size": 16 },
-        { "name": "TypeScript", "level": "auto", "size": 16 }
+        { "name": "Dart", "level": "4", "size": 16 },
+        { "name": "Python", "level": "4", "size": 16 },
+        { "name": "C++", "level": "4", "size": 16 },
+        { "name": "C", "level": "4", "size": 16 },
+        { "name": "TypeScript", "level": "2", "size": 16 }
       ]
     }
   ],
