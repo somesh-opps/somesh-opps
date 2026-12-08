@@ -33,7 +33,7 @@
         },
         {
           "name": "TensorFlow",
-          "level": 3
+          "level": 4
         },
         {
           "name": "PyTorch",
@@ -45,11 +45,11 @@
         },
         {
           "name": "Pandas",
-          "level": 3
+          "level": 5
         },
         {
           "name": "NumPy",
-          "level": 3
+          "level": 5
         },
         {
           "name": "Matplotlib",
@@ -65,7 +65,7 @@
         },
         {
           "name": "LightGBM",
-          "level": 3
+          "level": 4
         },
         {
           "name": "LangChain",
@@ -81,18 +81,17 @@
           "level": 5,
           "icon": "mongodb"
         },
-        
+        {
+          "name": "Google Cloud",
+          "level": 5
+        },
         {
           "name": "Hugging Face",
-          "level": 4
+          "level": 5
         },
         {
           "name": "Firebase",
           "level": 4
-        },
-        {
-          "name": "Google Cloud",
-          "level": 3
         },
         {
           "name": "AWS",
@@ -116,13 +115,14 @@
           "level": 5
         },
         {
-          "name": "VS Code Ext",
-          "level": 4,
+          "name": "Extension",
+          "level": 5,
           "icon": "visualstudiocode"
         },
         {
-          "name": "npm",
-          "level": 4
+          "name": "npm package",
+          "level": 4,
+          "icon": "npm"
         },
         {
           "name": "Postman",
@@ -172,7 +172,7 @@
         },
         {
           "name": "TypeScript",
-          "level": 2
+          "level": 3
         }
       ]
     }
