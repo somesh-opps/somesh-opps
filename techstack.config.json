@@ -23,14 +23,17 @@
       ]
     },
     {
-      "name": "DATA AND CLOUD",
+      "name": "CLOUD AND TOOLS",
       "items": [
         { "name": "MongoDB", "level": 4, "size": 16 },
         { "name": "Firebase", "level": 3, "size": 16 },
-        { "name": "MySQL", "level": 3, "size": 16 },
+        { "name": "Android Studio", "level": 3, "size": 16 },
+        { "name": "Linux", "level": 3, "size": 16 },
         { "name": "Google Cloud", "level": 3, "size": 16 },
         { "name": "Hugging Face", "level": 3, "size": 16 },
-        { "name": "Docker", "level": 3, "size": 16 }
+        { "name": "Postman", "level": 3, "size": 16 },
+        { "name": "Docker", "level": 3, "size": 16 },
+        { "name": "MySQL", "level": 3, "size": 16 }
       ]
     },
     {
