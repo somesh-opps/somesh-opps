@@ -39,8 +39,8 @@
       </a>
     </td>
     <td width="50%">
-      <a href="https://github.com/somesh-opps/MoneyMirrorAI">
-        <img src="./assets/card-3.svg" width="100%" alt="MoneyMirrorAI" />
+      <a href="https://github.com/somesh-opps/Symtomate">
+        <img src="./assets/card-3.svg" width="100%" alt="Symtomate" />
       </a>
     </td>
   </tr>

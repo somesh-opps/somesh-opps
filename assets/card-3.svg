@@ -13,10 +13,10 @@
 
   <!-- Right: Repo Name, 3-line Description, Footer -->
   <text x="114" y="38" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="14" font-weight="700">Symtomate</text>
-  <text x="114" y="62" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="11.5">A private, AI-powered health</text><text x="114" y="79" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="11.5">companion that helps you understand</text><text x="114" y="96" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="11.5">your symptoms and know when to seek…</text>
+  <text x="114" y="62" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="11.5">Your personal medical assistant</text>
 
   <!-- Bottom Left: Green Star Count -->
-  <text x="114" y="132" fill="#3fb950" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="12" font-weight="700">★ 2</text>
+  <text x="114" y="132" fill="#3fb950" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="12" font-weight="700">★ 1</text>
 
   <!-- Bottom Right: Language Dot + Name -->
   <circle cx="322" cy="128" r="4.5" fill="#3178c6" />
