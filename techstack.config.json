@@ -3,63 +3,176 @@
     {
       "name": "FRAMEWORKS",
       "items": [
-        { "name": "Flutter", "level": 5, "size": 16 },
-        { "name": "React", "level": 4, "size": 16 },
-        { "name": "FastAPI", "level": 4, "size": 16 },
-        { "name": "Node.js", "level": 4, "size": 16 },
-        { "name": "Flask", "level": 3, "size": 16 },
-        { "name": "TensorFlow", "level": 3, "size": 16 },
-        { "name": "PyTorch", "level": 3, "size": 16 },
-        { "name": "OpenCV", "level": 3, "size": 16 },
-        { "name": "DeepFace", "level": 3, "size": 16 },
-        { "name": "Keras", "level": 3, "size": 16 },
-        { "name": "Pandas", "level": 3, "size": 16 },
-        { "name": "NumPy", "level": 3, "size": 16 },
-        { "name": "Matplotlib", "level": 3, "size": 16 },
-        { "name": "Seaborn", "level": 3, "size": 16 },
-        { "name": "Scikit-learn", "level": 3, "size": 16 },
-        { "name": "LightGBM", "level": 3, "size": 16 },
-        { "name": "LangChain", "level": 3, "size": 16 }
+        {
+          "name": "Flutter",
+          "level": 5
+        },
+        {
+          "name": "React",
+          "level": 4
+        },
+        {
+          "name": "FastAPI",
+          "level": 4
+        },
+        {
+          "name": "Node.js",
+          "level": 4
+        },
+        {
+          "name": "Flask",
+          "level": 3
+        },
+        {
+          "name": "TensorFlow",
+          "level": 3
+        },
+        {
+          "name": "PyTorch",
+          "level": 3
+        },
+        {
+          "name": "OpenCV",
+          "level": 3
+        },
+        {
+          "name": "DeepFace",
+          "level": 3
+        },
+        {
+          "name": "Keras",
+          "level": 3
+        },
+        {
+          "name": "Pandas",
+          "level": 3
+        },
+        {
+          "name": "NumPy",
+          "level": 3
+        },
+        {
+          "name": "Matplotlib",
+          "level": 3
+        },
+        {
+          "name": "Seaborn",
+          "level": 3
+        },
+        {
+          "name": "Scikit-learn",
+          "level": 3
+        },
+        {
+          "name": "LightGBM",
+          "level": 3
+        },
+        {
+          "name": "LangChain",
+          "level": 3
+        }
       ]
     },
     {
       "name": "CLOUD AND DATABASES",
       "items": [
-        { "name": "MongoDB Atlas", "level": 4, "size": 16 },
-        { "name": "Firebase", "level": 3, "size": 16 },
-        { "name": "Google Cloud", "level": 3, "size": 16 },
-        { "name": "AWS", "level": 3, "size": 16 },
-        { "name": "Hugging Face", "level": 3, "size": 16 },
-        { "name": "MySQL", "level": 3, "size": 16 }
+        {
+          "name": "MongoDB Atlas",
+          "level": 4,
+          "icon": "mongodb"
+        },
+        {
+          "name": "Firebase",
+          "level": 3
+        },
+        {
+          "name": "Google Cloud",
+          "level": 3
+        },
+        {
+          "name": "AWS",
+          "level": 3
+        },
+        {
+          "name": "Hugging Face",
+          "level": 3
+        },
+        {
+          "name": "MySQL",
+          "level": 3
+        }
       ]
     },
     {
       "name": "DEVELOPER TOOLS",
       "items": [
-        { "name": "VS Code Ext", "level": 4, "size": 16 },
-        { "name": "npm", "level": 4, "size": 16 },
-        { "name": "Android Studio", "level": 3, "size": 16 },
-        { "name": "Linux", "level": 3, "size": 16 },
-        { "name": "Postman", "level": 3, "size": 16 },
-        { "name": "Docker", "level": 3, "size": 16 }
+        {
+          "name": "VS Code Ext",
+          "level": 4,
+          "icon": "visualstudiocode"
+        },
+        {
+          "name": "npm",
+          "level": 4
+        },
+        {
+          "name": "Android Studio",
+          "level": 3
+        },
+        {
+          "name": "Linux",
+          "level": 3
+        },
+        {
+          "name": "Postman",
+          "level": 3
+        },
+        {
+          "name": "Docker",
+          "level": 3
+        }
       ]
     },
     {
       "name": "IOT AND EMBEDDED",
       "items": [
-        { "name": "Raspberry Pi", "level": 4, "size": 16 },
-        { "name": "ESP32", "level": 4, "size": 16 },
-        { "name": "Arduino", "level": 4, "size": 16 }
+        {
+          "name": "Raspberry Pi",
+          "level": 4
+        },
+        {
+          "name": "ESP32",
+          "level": 4
+        },
+        {
+          "name": "Arduino",
+          "level": 4
+        }
       ]
     },
     {
       "name": "LANGUAGES",
       "items": [
-        { "name": "Dart", "level": "4", "size": 16 },
-        { "name": "Python", "level": "4", "size": 16 },
-        { "name": "C++", "level": "4", "size": 16 },
-        { "name": "C", "level": "4", "size": 16 },
-        { "name": "TypeScript", "level": "2", "size": 16 }
+        {
+          "name": "Dart",
+          "level": 4
+        },
+        {
+          "name": "Python",
+          "level": 4
+        },
+        {
+          "name": "C++",
+          "level": 4
+        },
+        {
+          "name": "C",
+          "level": 4
+        },
+        {
+          "name": "TypeScript",
+          "level": 2
+        }
       ]
     }
   ],
