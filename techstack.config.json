@@ -185,7 +185,7 @@
     "Flutter": "#02569B",
     "React": "#61dafb",
     "FastAPI": "#009688",
-    "MongoDB": "#47a248",
+    "MongoDB Atlas": "#47a248",
     "Firebase": "#ffa000",
     "Docker": "#2496ed",
     "Google Cloud": "#4285f4",
@@ -193,6 +193,24 @@
     "ESP32": "#e7352c",
     "Arduino": "#00979d",
     "Raspberry Pi": "#9e1b41",
-    "Flask": "#39a6be"
+    "Flask": "#39a6be",
+    "OpenCV": ["#e8343b", "#5cb946", "#1f7fe0"],
+    "Node.js": "#519f44",
+    "DeepFace": "#ffffff",
+    "TensorFlow": "#ff6f00",
+    "PyTorch": "#ee4c2c",
+    "Keras": "#d6003f",
+    "Pandas": "#1ed3c6",
+    "NumPy": "#5ccfe6",
+    "Matplotlib": "#6496eb",
+    "Seaborn": "#2ea58c",
+    "Scikit-learn": "#f7931e",
+    "LightGBM": "#11b2b1",
+    "LangChain": "#47a248",
+    "AWS": "#9e5f00",
+    "Android Studio": "#3dddc3",
+    "MySQL": "#00758f"
+    
+    
   }
 }

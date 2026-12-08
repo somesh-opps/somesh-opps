@@ -18,6 +18,7 @@ const USERNAME = process.env.GITHUB_USERNAME || 'somesh-opps';
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_PAT || '';
 const FORCE_SAMPLE = process.argv.includes('--sample');
 const PROJECTS_ONLY = process.argv.includes('--projects-only');
+const TECHSTACK_ONLY = process.argv.includes('--techstack-only');
 
 const FONT_MONO =
   "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace";
@@ -1199,7 +1200,16 @@ function resolveTechStack({ config, languageByteMap }) {
   const resolvedGroups = (config.groups || []).map((group) => {
     const items = (group.items || []).map((item) => {
       const name = String(item.name || '');
-      const color = config.colors?.[name] || LANG_COLORS[name] || '#8b949e';
+      const configuredColor = config.colors?.[name];
+      const gradientColors = Array.isArray(configuredColor)
+        ? configuredColor.map((c) => String(c || '').trim()).filter(Boolean)
+        : null;
+      const color =
+        gradientColors && gradientColors.length > 0
+          ? gradientColors[0]
+          : typeof configuredColor === 'string' && configuredColor.trim()
+            ? configuredColor.trim()
+            : LANG_COLORS[name] || '#8b949e';
       let level = 1;
       let source = 'config';
       let pctUsed = null;
@@ -1227,7 +1237,14 @@ function resolveTechStack({ config, languageByteMap }) {
         level = Number.isFinite(num) ? Math.min(5, Math.max(1, Math.round(num))) : 1;
       }
 
-      return { name, level, color, source, pctUsed };
+      return {
+        name,
+        level,
+        color,
+        gradientColors: gradientColors && gradientColors.length > 1 ? gradientColors : null,
+        source,
+        pctUsed,
+      };
     });
 
     return {
@@ -3016,6 +3033,7 @@ function renderTechStackSvg(groups = [], sprites = new Map()) {
   const height = Math.max(120, curY - groupGap + 22);
 
   const flatTitleEntries = [];
+  const defsParts = [];
   const bodyParts = [];
   let globalSlotIdx = 0;
 
@@ -3044,11 +3062,26 @@ function renderTechStackSvg(groups = [], sprites = new Map()) {
 
       const xpStartX = sx + 9.5;
       const xpY = sy + 84;
+      let xpFill = escapeXml(item.color);
+      if (Array.isArray(item.gradientColors) && item.gradientColors.length > 1) {
+        const gradId = `ts-xp-grad-${globalSlotIdx}`;
+        const filledWidth = Math.max(1, item.level) * 11 - 2;
+        const stops = item.gradientColors
+          .map((c, stopIdx, arr) => {
+            const offset = ((stopIdx / (arr.length - 1)) * 100).toFixed(2).replace(/\.00$/, '');
+            return `<stop offset="${offset}%" stop-color="${escapeXml(c)}"/>`;
+          })
+          .join('');
+        defsParts.push(
+          `<linearGradient id="${gradId}" x1="${xpStartX}" y1="${xpY}" x2="${xpStartX + filledWidth}" y2="${xpY}" gradientUnits="userSpaceOnUse">${stops}</linearGradient>`
+        );
+        xpFill = `url(#${gradId})`;
+      }
       const xpSegs = Array.from({ length: 5 }, (_, seg) => {
         const segX = xpStartX + seg * 11;
         if (seg < item.level) {
           const begin = `${(seg * 0.2 + globalSlotIdx * 0.11).toFixed(2)}s`;
-          return `<rect x="${segX}" y="${xpY}" width="9" height="5" rx="1" fill="${escapeXml(item.color)}"><animate attributeName="opacity" values="0.72;1;0.72" dur="2.0s" begin="${begin}" repeatCount="indefinite"/></rect>`;
+          return `<rect x="${segX}" y="${xpY}" width="9" height="5" rx="1" fill="${xpFill}"><animate attributeName="opacity" values="0.72;1;0.72" dur="2.0s" begin="${begin}" repeatCount="indefinite"/></rect>`;
         }
         return `<rect x="${segX}" y="${xpY}" width="9" height="5" rx="1" fill="#161b22" stroke="#212a38" stroke-width="0.6"/>`;
       }).join('');
@@ -3069,9 +3102,11 @@ function renderTechStackSvg(groups = [], sprites = new Map()) {
   }
 
   const titleText = `techstack: ${flatTitleEntries.join(', ')}`;
+  const defsMarkup =
+    defsParts.length > 0 ? `\n  <defs>\n    ${defsParts.join('\n    ')}\n  </defs>` : '';
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Tech Stack Inventory">
-  <title>${escapeXml(titleText)}</title>
+  <title>${escapeXml(titleText)}</title>${defsMarkup}
   <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${COLORS.bgCard}" stroke="${COLORS.border}" stroke-width="1.5"/>
   <text x="26" y="32" fill="${COLORS.green}" font-family="${FONT_MONO}" font-size="11.5" font-weight="700" letter-spacing="1.4">&gt; TECH STACK</text>
   ${bodyParts.join('')}
@@ -3266,6 +3301,14 @@ async function fetchProjectsOnly() {
   return resolveSelectedProjects({ config: projectsConfig, repoNodes, fetchSingleRepo });
 }
 
+async function loadTechStackSprites(techStackConfig) {
+  const configuredItems = (techStackConfig.groups || []).flatMap((group) => group.items || []);
+  const spriteEntries = await Promise.all(
+    configuredItems.map(async (item) => [String(item.name || ''), await getSprite(item)])
+  );
+  return new Map(spriteEntries);
+}
+
 async function main() {
   if (PROJECTS_ONLY) {
     const repos = await fetchProjectsOnly();
@@ -3274,13 +3317,21 @@ async function main() {
   }
 
   const techStackConfig = await loadTechStackConfig();
-  const configuredItems = (techStackConfig.groups || []).flatMap((group) => group.items || []);
-  const spriteEntries = await Promise.all(
-    configuredItems.map(async (item) => [String(item.name || ''), await getSprite(item)])
-  );
-  const sprites = new Map(spriteEntries);
+  const sprites = await loadTechStackSprites(techStackConfig);
 
   await fs.mkdir(ASSETS_DIR, { recursive: true });
+  if (TECHSTACK_ONLY) {
+    const techStackGroups = resolveTechStack({
+      config: techStackConfig,
+      languageByteMap: new Map(),
+    });
+    const outPath = path.join(ASSETS_DIR, 'techstack.svg');
+    await fs.writeFile(outPath, renderTechStackSvg(techStackGroups, sprites).trim() + '\n', 'utf8');
+    console.log(`[ok] Wrote ${path.relative(ROOT_DIR, outPath)}`);
+    await updateReadmeTechStack();
+    return;
+  }
+
   const data = await fetchGitHubData(techStackConfig);
 
   const activityResult = renderActivitySvg(data);
