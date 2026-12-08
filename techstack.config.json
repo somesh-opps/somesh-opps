@@ -191,6 +191,8 @@
     "Google Cloud": "#4285f4",
     "Hugging Face": "#ff7a00",
     "ESP32": "#e7352c",
-    "Arduino": "#00979d"
+    "Arduino": "#00979d",
+    "Raspberry Pi": "#9e1b41",
+    "Flask": "#39a6be"
   }
 }
