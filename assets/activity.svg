@@ -370,7 +370,7 @@
       <rect data-col="51" data-row="1" data-count="36" data-date="2026-12-07" x="51.08" y="1.08" width="0.84" height="0.84" rx="0.16" fill="#39d353"><animate attributeName="fill" calcMode="discrete" dur="78600ms" begin="0ms" repeatCount="indefinite" values="#39d353;#161b22" keyTimes="0;0.265649"/></rect>
       <rect data-col="51" data-row="2" data-count="31" data-date="2026-12-08" x="51.08" y="2.08" width="0.84" height="0.84" rx="0.16" fill="#39d353"><animate attributeName="fill" calcMode="discrete" dur="78600ms" begin="0ms" repeatCount="indefinite" values="#39d353;#161b22" keyTimes="0;0.264122"/></rect>
       <rect data-col="51" data-row="3" data-count="21" data-date="2026-12-09" x="51.08" y="3.08" width="0.84" height="0.84" rx="0.16" fill="#39d353"><animate attributeName="fill" calcMode="discrete" dur="78600ms" begin="0ms" repeatCount="indefinite" values="#39d353;#161b22" keyTimes="0;0.262595"/></rect>
-      <rect data-col="51" data-row="4" data-count="11" data-date="2026-12-10" x="51.08" y="4.08" width="0.84" height="0.84" rx="0.16" fill="#26a641"><animate attributeName="fill" calcMode="discrete" dur="78600ms" begin="0ms" repeatCount="indefinite" values="#26a641;#161b22" keyTimes="0;0.261069"/></rect>
+      <rect data-col="51" data-row="4" data-count="15" data-date="2026-12-10" x="51.08" y="4.08" width="0.84" height="0.84" rx="0.16" fill="#39d353"><animate attributeName="fill" calcMode="discrete" dur="78600ms" begin="0ms" repeatCount="indefinite" values="#39d353;#161b22" keyTimes="0;0.261069"/></rect>
       <rect data-col="51" data-row="5" data-count="0" data-date="w51d5" x="51.08" y="5.08" width="0.84" height="0.84" rx="0.16" fill="#161b22"/>
       <rect data-col="51" data-row="6" data-count="0" data-date="w51d6" x="51.08" y="6.08" width="0.84" height="0.84" rx="0.16" fill="#161b22"/>
       
@@ -391,6 +391,6 @@
     <text x="684" y="126" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="17" font-weight="700">6 days</text>
 
     <text x="684" y="152" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10" font-weight="700" letter-spacing="1">THIS YEAR</text>
-    <text x="684" y="172" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="17" font-weight="700">477</text>
+    <text x="684" y="172" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="17" font-weight="700">481</text>
   </g>
 </svg>
