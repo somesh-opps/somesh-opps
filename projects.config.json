@@ -9,11 +9,5 @@
     "Symtomate",
     "MoneyMirrorAI"
   ],
-  "overrides": {
-    "SmartPark": {
-      "description": "Optional custom description that replaces the GitHub one",
-      "language": "Dart"
-    }
-  },
   "hidden": []
 }
