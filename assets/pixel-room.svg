@@ -58,21 +58,25 @@
       <!-- Weather inside glass -->
       <g clip-path="url(#pr-win-clip)">
         
-    <rect x="50" y="70" width="180" height="52" fill="#58a6ff" />
-    <rect x="50" y="122" width="180" height="52" fill="#79c0ff" />
-    <rect x="50" y="174" width="180" height="52" fill="#a5d6ff" />
+    <rect x="50" y="70" width="180" height="52" fill="#091224" />
+    <rect x="50" y="122" width="180" height="52" fill="#101d38" />
+    <rect x="50" y="174" width="180" height="52" fill="#18294c" />
+      <rect x="66" y="86" width="4" height="4" fill="#f8fafc">
+            <animate attributeName="opacity" values="0.25;1;0.25" dur="2.4s" begin="0s" repeatCount="indefinite" />
+          </rect><rect x="104" y="110" width="4" height="4" fill="#f8fafc">
+            <animate attributeName="opacity" values="0.25;1;0.25" dur="3.1s" begin="0.5s" repeatCount="indefinite" />
+          </rect><rect x="162" y="92" width="4" height="4" fill="#f8fafc">
+            <animate attributeName="opacity" values="0.25;1;0.25" dur="2.7s" begin="1.1s" repeatCount="indefinite" />
+          </rect><rect x="82" y="166" width="4" height="4" fill="#f8fafc">
+            <animate attributeName="opacity" values="0.25;1;0.25" dur="2.9s" begin="0.3s" repeatCount="indefinite" />
+          </rect><rect x="204" y="158" width="4" height="4" fill="#f8fafc">
+            <animate attributeName="opacity" values="0.25;1;0.25" dur="2.2s" begin="0.9s" repeatCount="indefinite" />
+          </rect>
       <g shape-rendering="crispEdges">
-        <rect x="172" y="86" width="28" height="28" fill="#ffd43b" />
-        <rect x="176" y="82" width="20" height="4" fill="#ffe066" />
-        <rect x="176" y="114" width="20" height="4" fill="#fcc419" />
-        <rect x="168" y="90" width="4" height="20" fill="#ffe066" />
-        <rect x="200" y="90" width="4" height="20" fill="#fcc419" />
-      </g>
-      <g shape-rendering="crispEdges">
-        <rect x="54" y="100" width="44" height="12" fill="#f8fafc" />
-        <rect x="62" y="92" width="24" height="8" fill="#f8fafc" />
-        <rect x="54" y="112" width="44" height="4" fill="#cbd5e1" />
-        <animateTransform attributeName="transform" type="translate" values="-20 0;160 0;-20 0" dur="28s" repeatCount="indefinite" />
+        <rect x="176" y="84" width="24" height="24" fill="#f6e9b2" />
+        <rect x="180" y="80" width="16" height="4" fill="#f6e9b2" />
+        <rect x="180" y="108" width="16" height="4" fill="#f6e9b2" />
+        <rect x="188" y="84" width="12" height="16" fill="#091224" />
       </g>
         <polygon points="58,76 86,76 58,108" fill="#ffffff" opacity="0.1" />
         <polygon points="154,160 182,160 154,192" fill="#ffffff" opacity="0.08" />
@@ -163,13 +167,13 @@
         <rect x="706" y="156" width="4" height="36" fill="#f5e883" />
         <rect x="718" y="156" width="4" height="36" fill="#b5a844" />
         <rect x="708" y="162" width="12" height="3" fill="#f0e8d4" opacity="0.65" />
-        <rect x="726" y="150" width="16" height="42" fill="#f34b7d" />
-        <rect x="726" y="150" width="4" height="42" fill="#f6789e" />
-        <rect x="738" y="150" width="4" height="42" fill="#b6385e" />
+        <rect x="726" y="150" width="16" height="42" fill="#563d7c" />
+        <rect x="726" y="150" width="4" height="42" fill="#806e9d" />
+        <rect x="738" y="150" width="4" height="42" fill="#412e5d" />
         <rect x="728" y="156" width="12" height="3" fill="#f0e8d4" opacity="0.65" />
-        <rect x="746" y="160" width="16" height="32" fill="#DA3434" />
-        <rect x="746" y="160" width="4" height="32" fill="#e36767" />
-        <rect x="758" y="160" width="4" height="32" fill="#a42727" />
+        <rect x="746" y="160" width="16" height="32" fill="#f34b7d" />
+        <rect x="746" y="160" width="4" height="32" fill="#f6789e" />
+        <rect x="758" y="160" width="4" height="32" fill="#b6385e" />
         <rect x="748" y="166" width="12" height="3" fill="#f0e8d4" opacity="0.65" />
       <!-- Small framed/stacked pixel item on right end of upper shelf -->
       <rect x="776" y="168" width="24" height="24" fill="#2d3748" />
