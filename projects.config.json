@@ -5,9 +5,9 @@
     "CropIntel",
     "AEGIS-Guardian",
     "a-larm",
+    "ctrlplusz-for-bugs",
     "Symtomate",
-    "MoneyMirrorAI",
-    "SmartPark"
+    "MoneyMirrorAI"
   ],
   "overrides": {
     "SmartPark": {
