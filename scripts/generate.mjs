@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getSprite, spriteToRects } from './sprites.mjs';
 import { verifySnakeFile } from './verify-snake.mjs';
 
@@ -175,7 +175,7 @@ function buildSampleCalendar() {
   return weeks;
 }
 
-const SAMPLE_DATA = {
+export const SAMPLE_DATA = {
   username: 'somesh-opps',
   name: 'Somesh Kumar Sahoo',
   bio: 'Flutter & Full-Stack Developer | IoT & Embedded Systems | Cloud & Edge AI | React • FastAPI • MongoDB',
@@ -191,16 +191,6 @@ const SAMPLE_DATA = {
   totalContributions: 193,
   weatherScene: 'clear_day',
   avatarDataUri: null,
-  commits: [
-    'somesh-opps: perf: optimize pixel room assets',
-    'AEGIS-Guardian: feat: enhance alert pipeline',
-    'AEGIS-Guardian: style: polish dashboard layout',
-    'a-larm: updated the api requests',
-    'a-larm: added license and docs',
-    'SmartPark: feat: realtime slot sync',
-    'MoneyMirrorAI: fix: transaction parser',
-    'portal: chore: update event schedule',
-  ],
   topLanguages: [
     { name: 'TypeScript', color: LANG_COLORS.TypeScript },
     { name: 'Dart', color: LANG_COLORS.Dart },
@@ -792,7 +782,7 @@ function downsampleRgbaTo64(src, srcW, srcH) {
   return out;
 }
 
-function generatePixelPlaceholderAvatar64() {
+export function generatePixelPlaceholderAvatar64() {
   const size = 64;
   const rgba = Buffer.alloc(size * size * 4);
   for (let y = 0; y < size; y++) {
@@ -822,7 +812,7 @@ function generatePixelPlaceholderAvatar64() {
   return encodeRgbaToPngDataUri(rgba, size, size);
 }
 
-async function loadPixelAvatarDataUri() {
+export async function loadPixelAvatarDataUri() {
   try {
     const rawBuf = await fs.readFile(PROFILE_IMAGE_PATH);
     try {
@@ -946,39 +936,6 @@ async function fetchWeatherScene() {
   }
 }
 
-async function fetchLatestCommits() {
-  if (FORCE_SAMPLE) return SAMPLE_DATA.commits;
-  try {
-    const headers = { 'User-Agent': 'somesh-opps-pixel-room' };
-    if (TOKEN) headers.Authorization = `Bearer ${TOKEN}`;
-    const res = await fetch(`https://api.github.com/users/${USERNAME}/events/public?per_page=30`, {
-      headers,
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const events = await res.json();
-    const lines = [];
-    for (const ev of events) {
-      if (ev.type !== 'PushEvent') continue;
-      const repoShort = (ev.repo?.name || '').split('/').pop() || USERNAME;
-      for (const c of ev.payload?.commits || []) {
-        const msg = String(c.message || '').split('\n')[0].trim();
-        if (msg) lines.push(`${repoShort}: ${msg}`);
-        if (lines.length >= 8) break;
-      }
-      if (lines.length >= 8) break;
-    }
-    if (lines.length > 0) {
-      console.log(`[ok] Fetched ${lines.length} latest commit lines.`);
-      return lines;
-    }
-    throw new Error('No recent PushEvent commits');
-  } catch (err) {
-    console.warn(`[warn] Events commit fetch failed (${err.message}); using fallback commit feed.`);
-    return SAMPLE_DATA.commits;
-  }
-}
-
 const STATS_SCOPE = 'all-time'; // or 'last-12-months'
 
 function buildScopeWindows(createdAtIso, scope) {
@@ -1036,7 +993,7 @@ async function graphqlRequest(query, variables) {
   return json.data;
 }
 
-async function loadProjectsConfig() {
+export async function loadProjectsConfig() {
   const defaults = {
     mode: 'auto',
     maxProjects: 4,
@@ -1089,7 +1046,7 @@ function applyRepoOverride(repo, overrides) {
   return updated;
 }
 
-async function resolveSelectedProjects({ config, repoNodes, fetchSingleRepo }) {
+export async function resolveSelectedProjects({ config, repoNodes, fetchSingleRepo }) {
   const byExact = new Map(repoNodes.map((r) => [r.name, r]));
   const byLower = new Map(repoNodes.map((r) => [r.name.toLowerCase(), r]));
   const hiddenLower = new Set(config.hidden.map((name) => name.toLowerCase()));
@@ -1164,7 +1121,7 @@ async function resolveSelectedProjects({ config, repoNodes, fetchSingleRepo }) {
   return selected;
 }
 
-async function loadTechStackConfig() {
+export async function loadTechStackConfig() {
   const defaults = {
     groups: [
       {
@@ -1192,7 +1149,7 @@ async function loadTechStackConfig() {
   }
 }
 
-function resolveTechStack({ config, languageByteMap }) {
+export function resolveTechStack({ config, languageByteMap }) {
   let totalBytes = 0;
   for (const bytes of languageByteMap.values()) {
     totalBytes += bytes;
@@ -1284,7 +1241,7 @@ function resolveTechStack({ config, languageByteMap }) {
   return resolvedGroups;
 }
 
-async function fetchGitHubData(techStackConfigOverride) {
+export async function fetchGitHubData(techStackConfigOverride) {
   const [projectsConfig, techStackConfig] = await Promise.all([
     loadProjectsConfig(),
     techStackConfigOverride ? Promise.resolve(techStackConfigOverride) : loadTechStackConfig(),
@@ -1292,10 +1249,9 @@ async function fetchGitHubData(techStackConfigOverride) {
 
   if (FORCE_SAMPLE) {
     console.log('USING SAMPLE DATA');
-    const [avatarDataUri, weatherScene, commits] = await Promise.all([
+    const [avatarDataUri, weatherScene] = await Promise.all([
       loadPixelAvatarDataUri(),
       fetchWeatherScene(),
-      fetchLatestCommits(),
     ]);
     const sampleDays = SAMPLE_DATA.calendarWeeks.flatMap((w) => w.contributionDays || []);
     const streaks = computeStreaks(sampleDays);
@@ -1322,7 +1278,6 @@ async function fetchGitHubData(techStackConfigOverride) {
       repoStarBreakdown: SAMPLE_DATA.repos.map((r) => ({ name: r.name, stars: r.stars })),
       avatarDataUri,
       weatherScene,
-      commits,
     };
     printVerificationTable(sampleResult);
     return sampleResult;
@@ -1334,10 +1289,9 @@ async function fetchGitHubData(techStackConfigOverride) {
     process.exit(1);
   }
 
-  const [avatarDataUri, weatherScene, commits] = await Promise.all([
+  const [avatarDataUri, weatherScene] = await Promise.all([
     loadPixelAvatarDataUri(),
     fetchWeatherScene(),
-    fetchLatestCommits(),
   ]);
 
   const baseQuery = `
@@ -1603,7 +1557,6 @@ async function fetchGitHubData(techStackConfigOverride) {
       totalContributions: cal?.totalContributions ?? 0,
       weatherScene,
       avatarDataUri,
-      commits,
       topLanguages: topLanguages.length ? topLanguages : SAMPLE_DATA.topLanguages,
       repos: repos.length ? repos : SAMPLE_DATA.repos,
       techStackGroups,
@@ -1720,7 +1673,428 @@ function renderWeatherScene(scene) {
   return `${skyBands}${celestial}${cloudMarkup}${precip}`;
 }
 
-function renderPixelRoomSvg(data) {
+// ---------- Monitor screen: paged terminal slideshow (SMIL only) ----------
+const PAGE_HOLD_S = 3.5;
+const PAGE_SCROLL_S = 0.6;
+const PAGE_H = 122;
+export const SCREEN_GEOMETRY = { x: 322, y: 136, w: 214, h: PAGE_H, pad: 8 };
+const SCREEN_X = SCREEN_GEOMETRY.x + SCREEN_GEOMETRY.pad; // 330
+const SCREEN_W = SCREEN_GEOMETRY.w - SCREEN_GEOMETRY.pad * 2; // 198
+const CHAR_W = 0.6; // monospace advance width per px of font size
+const SCREEN_COLORS = {
+  green: '#4ade80',
+  main: '#e6edf3',
+  dim: '#7d8590',
+  amber: '#fbbf24',
+  cursor: '#56d364',
+};
+
+function measureScreenText(text, fontSize) {
+  return String(text).length * CHAR_W * fontSize;
+}
+
+function fitScreenText(text, fontSize, maxWidth) {
+  const value = String(text);
+  if (maxWidth <= 0) return '';
+  if (measureScreenText(value, fontSize) <= maxWidth) return value;
+  const maxChars = Math.floor(maxWidth / (CHAR_W * fontSize));
+  const keep = Math.max(0, Math.min(value.length, maxChars) - 1);
+  return `${value.slice(0, keep).trimEnd()}…`;
+}
+
+function screenFit(ctx, text, fontSize, maxWidth) {
+  const fitted = fitScreenText(text, fontSize, maxWidth);
+  const width = measureScreenText(fitted, fontSize);
+  if (width > maxWidth + 1e-6) {
+    throw new Error(
+      `Screen text overflow on page "${ctx.name}": "${fitted}" is ${width.toFixed(2)}px, limit ${maxWidth}px`
+    );
+  }
+  ctx.longestTextWidth = Math.max(ctx.longestTextWidth, width);
+  return fitted;
+}
+
+function screenTextMarkup(text, { x, y, size, fill, weight = null, anchor = null }) {
+  const weightAttr = weight ? ` font-weight="${weight}"` : '';
+  const anchorAttr = anchor ? ` text-anchor="${anchor}"` : '';
+  return `<text x="${x}" y="${y}" fill="${fill}" font-family="${FONT_MONO}" font-size="${size}"${weightAttr}${anchorAttr}>${escapeXml(text)}</text>`;
+}
+
+function newScreenPage(name) {
+  return { name, body: '', longestTextWidth: 0, elements: 0 };
+}
+
+function finalizeScreenPage(ctx) {
+  if (Array.isArray(ctx.parts)) ctx.body = ctx.parts.join('');
+  ctx.elements = (ctx.body.match(/<[a-zA-Z]/g) || []).length;
+  return ctx;
+}
+
+function buildAboutScreenPage(data) {
+  const name = String(data.name || data.username || '').trim();
+  if (!name) return null;
+  const ctx = newScreenPage('ABOUT');
+  const top = SCREEN_GEOMETRY.y;
+  const parts = [
+    screenTextMarkup(screenFit(ctx, '$ cat about.txt', 8, SCREEN_W), {
+      x: SCREEN_X,
+      y: top + 12,
+      size: 8,
+      fill: SCREEN_COLORS.dim,
+    }),
+  ];
+
+  const avatarX = SCREEN_X;
+  const avatarY = top + 20;
+  const avatarUri = data.avatarDataUri || generatePixelPlaceholderAvatar64();
+  parts.push(
+    `<g shape-rendering="crispEdges"><rect x="${avatarX - 2}" y="${avatarY - 2}" width="64" height="64" fill="#f0f6fc"/></g>`
+  );
+  parts.push(
+    `<image href="${avatarUri}" x="${avatarX}" y="${avatarY}" width="60" height="60" image-rendering="pixelated"/>`
+  );
+
+  const textX = SCREEN_X + 70;
+  const textW = SCREEN_GEOMETRY.x + SCREEN_GEOMETRY.w - SCREEN_GEOMETRY.pad - textX;
+  const words = name.split(/\s+/);
+  const line1 = words.slice(0, 2).join(' ').toUpperCase();
+  const line2 = words.slice(2).join(' ').toUpperCase();
+
+  parts.push(
+    screenTextMarkup(screenFit(ctx, line1, 13, textW), {
+      x: textX,
+      y: top + 34,
+      size: 13,
+      fill: SCREEN_COLORS.main,
+      weight: 700,
+    })
+  );
+  if (line2) {
+    parts.push(
+      screenTextMarkup(screenFit(ctx, line2, 13, textW), {
+        x: textX,
+        y: top + 48,
+        size: 13,
+        fill: SCREEN_COLORS.main,
+        weight: 700,
+      })
+    );
+  }
+
+  const bioParts = String(data.bio || '')
+    .split('|')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const bioLine = bioParts[0] || '';
+  const iotLine = [bioParts[1] ? bioParts[1].split('&')[0].trim() : '', bioParts[2] || '']
+    .filter(Boolean)
+    .join(' · ');
+  if (bioLine) {
+    parts.push(
+      screenTextMarkup(screenFit(ctx, bioLine, 8, textW), {
+        x: textX,
+        y: top + 62,
+        size: 8,
+        fill: SCREEN_COLORS.dim,
+      })
+    );
+  }
+  if (iotLine) {
+    parts.push(
+      screenTextMarkup(screenFit(ctx, iotLine, 8, textW), {
+        x: textX,
+        y: top + 74,
+        size: 8,
+        fill: SCREEN_COLORS.dim,
+      })
+    );
+  }
+  if (data.location) {
+    parts.push(
+      screenTextMarkup(screenFit(ctx, data.location, 8, textW), {
+        x: textX,
+        y: top + 86,
+        size: 8,
+        fill: SCREEN_COLORS.dim,
+      })
+    );
+  }
+
+  parts.push(
+    `<rect x="${textX}" y="${top + 90}" width="6" height="8" fill="${SCREEN_COLORS.cursor}"><animate attributeName="opacity" calcMode="discrete" values="1;0" keyTimes="0;0.5" dur="1s" repeatCount="indefinite"/></rect>`
+  );
+
+  ctx.body = parts.join('');
+  return finalizeScreenPage(ctx);
+}
+
+// Same pixel rows as spriteToRects(), drawn as one compact <path> per colour so
+// the monitor page stays far below the SVG size limit.
+function spriteToPathMarkup(sprite, cellPx, ox = 0, oy = 0) {
+  const num = (v) => String(Number(v.toFixed(3)));
+  const runsByColor = new Map();
+  sprite.rows.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      const ch = row[x];
+      if (ch === '.') {
+        x++;
+        continue;
+      }
+      let end = x;
+      while (end + 1 < row.length && row[end + 1] === ch) end++;
+      const width = (end - x + 1) * cellPx;
+      const px = ox + x * cellPx;
+      const py = oy + y * cellPx;
+      const run = `M${num(px)} ${num(py)}h${num(width)}v${num(cellPx)}h${num(-width)}z`;
+      runsByColor.set(ch, (runsByColor.get(ch) || '') + run);
+      x = end + 1;
+    }
+  });
+  return [...runsByColor]
+    .map(([key, d]) => `<path fill="${sprite.palette[key]}" d="${d}"/>`)
+    .join('');
+}
+
+function buildTechStackScreenPages(groups, sprites) {
+  const MAX_ROWS = 3;
+  const MAX_HEADINGS = 2;
+  const ROW_PITCH = 25;
+  const HEAD_H = 10;
+  const ICON = 20;
+  const PER_ROW = 7;
+  const PITCH = 28;
+  const MAX_ITEMS = PER_ROW * MAX_ROWS;
+
+  const chunks = [];
+  for (const group of groups || []) {
+    const items = (group?.items || []).filter(Boolean);
+    if (!items.length) continue;
+    for (let i = 0; i < items.length; i += MAX_ITEMS) {
+      chunks.push({ name: String(group.name || ''), items: items.slice(i, i + MAX_ITEMS) });
+    }
+  }
+  if (!chunks.length) return [];
+
+  const pages = [];
+  let ctx = null;
+  const startPage = () => {
+    if (ctx) pages.push(finalizeScreenPage(ctx));
+    ctx = newScreenPage(`TECH STACK ${pages.length + 1}`);
+    ctx.y = 12;
+    ctx.rows = 0;
+    ctx.heads = 0;
+    ctx.parts = [
+      screenTextMarkup(screenFit(ctx, '$ ls stack/', 8, SCREEN_W), {
+        x: SCREEN_X,
+        y: SCREEN_GEOMETRY.y + 12,
+        size: 8,
+        fill: SCREEN_COLORS.dim,
+      }),
+    ];
+  };
+  startPage();
+
+  for (const chunk of chunks) {
+    const rows = Math.ceil(chunk.items.length / PER_ROW);
+    if (ctx.rows + rows > MAX_ROWS || ctx.heads >= MAX_HEADINGS) startPage();
+    const headingY = SCREEN_GEOMETRY.y + ctx.y + 8;
+    const rowsTop = SCREEN_GEOMETRY.y + ctx.y + 10;
+    ctx.parts.push(
+      screenTextMarkup(screenFit(ctx, chunk.name, 8, SCREEN_W), {
+        x: SCREEN_X,
+        y: headingY,
+        size: 8,
+        fill: SCREEN_COLORS.green,
+        weight: 700,
+      })
+    );
+    chunk.items.forEach((item, idx) => {
+      const sprite = sprites.get(String(item.name));
+      if (!sprite) {
+        throw new Error(`Missing tech stack sprite for "${item.name}" on the monitor screen`);
+      }
+      const rowIdx = Math.floor(idx / PER_ROW);
+      const colIdx = idx % PER_ROW;
+      const ix = SCREEN_X + colIdx * PITCH;
+      const iy = rowsTop + rowIdx * ROW_PITCH;
+      const scale = ICON / sprite.size;
+      ctx.parts.push(
+        `<g transform="translate(${ix} ${iy}) scale(${scale})" shape-rendering="crispEdges">${spriteToPathMarkup(sprite, 1)}</g>`
+      );
+    });
+    ctx.y += HEAD_H + rows * ROW_PITCH;
+    ctx.rows += rows;
+    ctx.heads += 1;
+  }
+  pages.push(finalizeScreenPage(ctx));
+  return pages;
+}
+
+function buildProjectScreenPages(repos) {
+  const list = (repos || []).filter((r) => r && r.name);
+  if (!list.length) return [];
+  const pages = [];
+  const top = SCREEN_GEOMETRY.y;
+  const blockH = 30;
+  for (let i = 0; i < list.length; i += 3) {
+    const ctx = newScreenPage(`PROJECTS ${pages.length + 1}`);
+    const parts = [
+      screenTextMarkup(screenFit(ctx, '$ ls projects/', 8, SCREEN_W), {
+        x: SCREEN_X,
+        y: top + 12,
+        size: 8,
+        fill: SCREEN_COLORS.dim,
+      }),
+    ];
+    list.slice(i, i + 3).forEach((repo, idx) => {
+      const blockTop = top + 16 + idx * blockH;
+      const sprite = renderSpaceInvaderSprite(
+        String(repo.name),
+        repo.languageColor || '#8b949e',
+        SCREEN_X,
+        blockTop + 4,
+        2.75
+      );
+      parts.push(`<g shape-rendering="crispEdges">${sprite}</g>`);
+      const textX = SCREEN_X + 28;
+      const textW = SCREEN_GEOMETRY.x + SCREEN_GEOMETRY.w - SCREEN_GEOMETRY.pad - textX;
+      const nameText = screenFit(ctx, repo.name, 8.5, textW - 34);
+      parts.push(
+        screenTextMarkup(nameText, {
+          x: textX,
+          y: blockTop + 10,
+          size: 8.5,
+          fill: SCREEN_COLORS.main,
+          weight: 700,
+        })
+      );
+      const starX = textX + measureScreenText(nameText, 8.5) + 5;
+      parts.push(
+        screenTextMarkup(screenFit(ctx, `★ ${Number(repo.stars) || 0}`, 8.5, 26), {
+          x: starX,
+          y: blockTop + 10,
+          size: 8.5,
+          fill: SCREEN_COLORS.green,
+          weight: 700,
+        })
+      );
+      const langText = screenFit(ctx, repo.language || 'Code', 7.5, 54);
+      const langEnd = SCREEN_GEOMETRY.x + SCREEN_GEOMETRY.w - SCREEN_GEOMETRY.pad;
+      const dotX = langEnd - measureScreenText(langText, 7.5) - 7;
+      parts.push(
+        `<circle cx="${dotX.toFixed(1)}" cy="${blockTop + 7.2}" r="2.4" fill="${escapeXml(repo.languageColor || '#8b949e')}"/>`
+      );
+      parts.push(
+        screenTextMarkup(langText, {
+          x: langEnd,
+          y: blockTop + 10,
+          size: 7.5,
+          fill: SCREEN_COLORS.dim,
+          anchor: 'end',
+        })
+      );
+      parts.push(
+        screenTextMarkup(screenFit(ctx, repo.description || 'No description provided.', 7.5, textW), {
+          x: textX,
+          y: blockTop + 21,
+          size: 7.5,
+          fill: SCREEN_COLORS.dim,
+        })
+      );
+    });
+    ctx.body = parts.join('');
+    pages.push(finalizeScreenPage(ctx));
+  }
+  return pages;
+}
+
+function buildActivityScreenPage(data) {
+  const weeks = (data.calendarWeeks || []).slice(-26);
+  if (!weeks.length) return null;
+  const stats = [data.currentStreak, data.longestStreak, data.totalContributions];
+  if (!stats.every((v) => Number.isFinite(Number(v)))) return null;
+
+  const ctx = newScreenPage('ACTIVITY');
+  const top = SCREEN_GEOMETRY.y;
+  const parts = [
+    screenTextMarkup(screenFit(ctx, '$ git streak', 8, SCREEN_W), {
+      x: SCREEN_X,
+      y: top + 12,
+      size: 8,
+      fill: SCREEN_COLORS.dim,
+    }),
+  ];
+  const rows = [
+    ['CURRENT STREAK', `${data.currentStreak} ${Number(data.currentStreak) === 1 ? 'day' : 'days'}`],
+    ['BEST STREAK', `${data.longestStreak} ${Number(data.longestStreak) === 1 ? 'day' : 'days'}`],
+    ['THIS YEAR', `${data.totalContributions}`],
+  ];
+  rows.forEach(([label, value], idx) => {
+    const y = top + 20 + idx * 22;
+    parts.push(
+      screenTextMarkup(screenFit(ctx, label, 7.5, SCREEN_W), {
+        x: SCREEN_X,
+        y,
+        size: 7.5,
+        fill: SCREEN_COLORS.dim,
+        weight: 700,
+      })
+    );
+    parts.push(
+      screenTextMarkup(screenFit(ctx, value, 13, SCREEN_W), {
+        x: SCREEN_X,
+        y: y + 12,
+        size: 13,
+        fill: SCREEN_COLORS.main,
+        weight: 700,
+      })
+    );
+  });
+
+  const sums = weeks.map((w) =>
+    (w.contributionDays || []).reduce((sum, d) => sum + (d.contributionCount || 0), 0)
+  );
+  const max = Math.max(1, ...sums);
+  const baseline = top + 108;
+  const levelColors = ['#0e4429', '#006d32', '#26a641', '#39d353'];
+  const bars = sums.map((count, idx) => {
+    const x = SCREEN_X + idx * 6;
+    if (count <= 0) return `<rect x="${x}" y="${baseline - 2}" width="5" height="2" fill="#21262d"/>`;
+    const ratio = count / max;
+    const h = Math.max(3, Math.round(ratio * 26));
+    const color = levelColors[Math.min(3, Math.max(0, Math.ceil(ratio * 4) - 1))];
+    return `<rect x="${x}" y="${baseline - h}" width="5" height="${h}" fill="${color}"/>`;
+  });
+  parts.push(`<g shape-rendering="crispEdges">${bars.join('')}</g>`);
+
+  ctx.body = parts.join('');
+  return finalizeScreenPage(ctx);
+}
+
+export function buildScreenPages(data, sprites = new Map()) {
+  const pages = [];
+
+  const about = buildAboutScreenPage(data);
+  if (about) pages.push(about);
+  else console.log('SCREEN PAGE SKIPPED: ABOUT');
+
+  const tech = buildTechStackScreenPages(data.techStackGroups || [], sprites);
+  if (tech.length) pages.push(...tech);
+  else console.log('SCREEN PAGE SKIPPED: TECH STACK');
+
+  const projects = buildProjectScreenPages(data.repos || []);
+  if (projects.length) pages.push(...projects);
+  else console.log('SCREEN PAGE SKIPPED: PROJECTS');
+
+  const activity = buildActivityScreenPage(data);
+  if (activity) pages.push(activity);
+  else console.log('SCREEN PAGE SKIPPED: ACTIVITY');
+
+  return pages;
+}
+
+export function renderPixelRoomSvg(data, sprites = new Map()) {
   const width = 860;
   const height = 480;
 
@@ -1780,16 +2154,46 @@ function renderPixelRoomSvg(data) {
     })
     .join('');
 
-  // Scrolling monitor commits (duplicated seamlessly inside clipped screen)
-  const commitLines = (data.commits.length ? data.commits : SAMPLE_DATA.commits).slice(0, 8);
-  const lineH = 14;
-  const listHeight = commitLines.length * lineH;
-  const allMonitorLines = [...commitLines, ...commitLines]
-    .map((line, i) => {
-      const ly = 150 + i * lineH;
-      return `<text x="330" y="${ly}" fill="#4ade80" font-family="${FONT_MONO}" font-size="9.5">${escapeXml(truncate(line, 33))}</text>`;
-    })
+  // Paged terminal slideshow on the monitor screen (SMIL only, deterministic)
+  const screenPages = buildScreenPages(data, sprites);
+  if (!screenPages.length) throw new Error('Monitor screen has no pages to show');
+
+  screenPages.forEach((page, idx) => {
+    console.log(
+      `[screen] ${page.name}: y=${idx * PAGE_H} elements=${page.elements} longestText=${page.longestTextWidth.toFixed(1)}px / ${SCREEN_W}px`
+    );
+  });
+
+  const n = screenPages.length;
+  const T = Number((n * (PAGE_HOLD_S + PAGE_SCROLL_S)).toFixed(6));
+  const animValues = ['0 0'];
+  const animTimes = ['0'];
+  const animSplines = [];
+  const fmtTime = (v) => (v <= 1e-9 ? '0' : Math.abs(v - 1) <= 1e-9 ? '1' : v.toFixed(6));
+  for (let i = 0; i < n; i++) {
+    animValues.push(`0 ${-(i * PAGE_H)}`);
+    animTimes.push(fmtTime((i * (PAGE_HOLD_S + PAGE_SCROLL_S) + PAGE_HOLD_S) / T));
+    animSplines.push('0 0 1 1');
+    animValues.push(`0 ${-((i + 1) * PAGE_H)}`);
+    animTimes.push(fmtTime(((i + 1) * (PAGE_HOLD_S + PAGE_SCROLL_S)) / T));
+    animSplines.push('0.45 0 0.55 1');
+  }
+
+  if (
+    animValues.length !== 2 * n + 1 ||
+    animTimes.length !== 2 * n + 1 ||
+    animSplines.length !== 2 * n
+  ) {
+    throw new Error('Screen animation keyframe assertion failed');
+  }
+
+  const screenPageMarkup = screenPages
+    .map(
+      (page, idx) =>
+        `<g${idx === 0 ? ' id="pr-page-1"' : ''} transform="translate(0 ${idx * PAGE_H})">${page.body}</g>`
+    )
     .join('');
+  const screenCloneMarkup = `<use href="#pr-page-1" x="0" y="${n * PAGE_H}" />`;
 
   // Potted plant pixel leaves
   const plantLeaves = `
@@ -1843,8 +2247,15 @@ function renderPixelRoomSvg(data) {
       <rect x="50" y="70" width="180" height="156" />
     </clipPath>
     <clipPath id="pr-screen-clip">
-      <rect x="322" y="136" width="214" height="106" />
+      <rect x="322" y="136" width="214" height="122" />
     </clipPath>
+    <pattern id="pr-scanline" width="4" height="3" patternUnits="userSpaceOnUse">
+      <rect width="4" height="1" fill="#000000" />
+    </pattern>
+    <radialGradient id="pr-screen-glow" cx="50%" cy="50%" r="72%">
+      <stop offset="60%" stop-color="#56d364" stop-opacity="0" />
+      <stop offset="100%" stop-color="#56d364" stop-opacity="0.12" />
+    </radialGradient>
     <radialGradient id="pr-lamp-glow" cx="272" cy="248" r="145" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#ffd466" stop-opacity="0.22" />
       <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.08" />
@@ -1987,18 +2398,16 @@ function renderPixelRoomSvg(data) {
       <rect x="322" y="136" width="214" height="122" fill="#090f16" />
     </g>
 
-    <!-- Monitor Scrolling Commit Feed (clipped to screen) -->
+    <!-- Monitor screen: paged terminal slideshow (clipped) -->
     <g clip-path="url(#pr-screen-clip)">
       <g>
-        ${allMonitorLines}
-        <animateTransform attributeName="transform" type="translate" from="0 0" to="0 -${listHeight}" dur="16s" repeatCount="indefinite" />
+        <animateTransform attributeName="transform" type="translate" dur="${T}s" repeatCount="indefinite" calcMode="spline" keyTimes="${animTimes.join(';')}" keySplines="${animSplines.join(';')}" values="${animValues.join(';')}" />
+        ${screenPageMarkup}
+        ${screenCloneMarkup}
       </g>
+      <rect x="${SCREEN_GEOMETRY.x}" y="${SCREEN_GEOMETRY.y}" width="${SCREEN_GEOMETRY.w}" height="${SCREEN_GEOMETRY.h}" fill="url(#pr-screen-glow)" />
+      <rect x="${SCREEN_GEOMETRY.x}" y="${SCREEN_GEOMETRY.y}" width="${SCREEN_GEOMETRY.w}" height="${SCREEN_GEOMETRY.h}" fill="url(#pr-scanline)" opacity="0.06" />
     </g>
-    <!-- Blinking terminal cursor on prompt line below scroll -->
-    <text x="328" y="253" fill="#3fb950" font-family="${FONT_MONO}" font-size="9.5" font-weight="700">&gt;</text>
-    <rect x="338" y="245" width="6" height="8" fill="#56d364">
-      <animate attributeName="opacity" values="1;1;0;0;1" dur="1s" repeatCount="indefinite" />
-    </rect>
 
     <!-- White Mug + Animated Steam -->
     <g shape-rendering="crispEdges">
@@ -3345,7 +3754,7 @@ async function main() {
   const activityResult = renderActivitySvg(data);
 
   const files = {
-    'pixel-room.svg': renderPixelRoomSvg(data),
+    'pixel-room.svg': renderPixelRoomSvg(data, sprites),
     'about.svg': renderAboutSvg(data),
     'stats.svg': renderStatsSvg(data),
     'projects.svg': renderProjectsSvg(data.repos),
@@ -3384,7 +3793,12 @@ async function main() {
   console.log('[tip] Open scripts/test-img.html in Chrome to inspect assets/activity.svg inside <img>.');
 }
 
-main().catch((err) => {
-  console.error('[error]', err);
-  process.exit(1);
-});
+const isMainModule =
+  process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+
+if (isMainModule) {
+  main().catch((err) => {
+    console.error('[error]', err);
+    process.exit(1);
+  });
+}
