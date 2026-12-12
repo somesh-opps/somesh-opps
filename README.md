@@ -14,49 +14,10 @@
   <img src="./assets/stats.svg" width="100%" alt="GitHub Stats" />
 </p>
 
-<p align="center">
-  <img src="./assets/projects-heading.svg" width="100%" alt="Projects" />
-</p>
-
 <!-- PROJECTS:START -->
-<table width="100%" border="0" cellspacing="0" cellpadding="6">
-  <tr>
-    <td width="50%">
-      <a href="https://github.com/somesh-opps/CropIntel">
-        <img src="./assets/card-0.svg" width="100%" alt="CropIntel" />
-      </a>
-    </td>
-    <td width="50%">
-      <a href="https://github.com/somesh-opps/AEGIS-Guardian">
-        <img src="./assets/card-1.svg" width="100%" alt="AEGIS-Guardian" />
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <a href="https://github.com/somesh-opps/a-larm">
-        <img src="./assets/card-2.svg" width="100%" alt="a-larm" />
-      </a>
-    </td>
-    <td width="50%">
-      <a href="https://github.com/somesh-opps/ctrlplusz-for-bugs">
-        <img src="./assets/card-3.svg" width="100%" alt="ctrlplusz-for-bugs" />
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <a href="https://github.com/somesh-opps/Symtomate">
-        <img src="./assets/card-4.svg" width="100%" alt="Symtomate" />
-      </a>
-    </td>
-    <td width="50%">
-      <a href="https://github.com/somesh-opps/MoneyMirrorAI">
-        <img src="./assets/card-5.svg" width="100%" alt="MoneyMirrorAI" />
-      </a>
-    </td>
-  </tr>
-</table>
+<img src="./assets/projects.svg?v=1" width="100%" alt="Projects">
+
+[CropIntel](https://github.com/somesh-opps/CropIntel) · [AEGIS-Guardian](https://github.com/somesh-opps/AEGIS-Guardian) · [a-larm](https://github.com/somesh-opps/a-larm) · [ctrlplusz-for-bugs](https://github.com/somesh-opps/ctrlplusz-for-bugs) · [Symtomate](https://github.com/somesh-opps/Symtomate) · [MoneyMirrorAI](https://github.com/somesh-opps/MoneyMirrorAI)
 <!-- PROJECTS:END -->
 
 <!-- TECHSTACK:START -->

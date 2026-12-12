@@ -243,6 +243,22 @@ const SAMPLE_DATA = {
       url: 'https://github.com/somesh-opps/MoneyMirrorAI',
     },
     {
+      name: 'ctrlplusz-for-bugs',
+      description: 'Turn production bugs into replayable evidence packages. Capture what happened, correlate it with developer activity, and share it.',
+      stars: 2,
+      language: 'TypeScript',
+      languageColor: LANG_COLORS.TypeScript,
+      url: 'https://github.com/somesh-opps/ctrlplusz-for-bugs',
+    },
+    {
+      name: 'Symtomate',
+      description: 'Symtomate is a private, AI-powered health companion. Describe your symptoms in plain language and get clear next steps.',
+      stars: 2,
+      language: 'TypeScript',
+      languageColor: LANG_COLORS.TypeScript,
+      url: 'https://github.com/somesh-opps/Symtomate',
+    },
+    {
       name: 'SmartPark',
       description: 'SmartPark is an end-to-end smart parking system designed for real-time parking visibility and slot tracking.',
       stars: 3,
@@ -2107,33 +2123,11 @@ function renderStatsSvg(data) {
 </svg>`;
 }
 
-function renderProjectsHeadingSvg() {
-  const width = 860;
-  const height = 46;
-  // Green pixel ">" chevron + pixel text "PROJECTS" + dashed trailing line
-  const chevron = `
-    <g shape-rendering="crispEdges" fill="${COLORS.green}">
-      <rect x="4" y="13" width="3" height="3" />
-      <rect x="7" y="16" width="3" height="3" />
-      <rect x="10" y="19" width="3" height="3" />
-      <rect x="13" y="22" width="3" height="3" />
-      <rect x="10" y="25" width="3" height="3" />
-      <rect x="7" y="28" width="3" height="3" />
-      <rect x="4" y="31" width="3" height="3" />
-    </g>`;
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Projects Heading">
-  ${chevron}
-  ${renderPixelText({ text: 'PROJECTS', x: 28, y: 13, pixelSize: 3, fill: COLORS.green })}
-  <line x1="186" y1="24" x2="856" y2="24" stroke="#263140" stroke-width="2" stroke-dasharray="5 5" />
-</svg>`;
-}
-
 /**
  * Procedurally generates a symmetric 8x8 "space-invader" sprite from a seeded hash
  * of the repo name so every repository has a unique, recognizable pixel avatar.
  */
-function renderSpaceInvaderSprite(repoName, baseColor) {
+function renderSpaceInvaderSprite(repoName, baseColor, startX, startY, px) {
   let seed = hashSeed(repoName);
   const nextBit = () => {
     seed = (seed ^ (seed << 13)) >>> 0;
@@ -2144,9 +2138,6 @@ function renderSpaceInvaderSprite(repoName, baseColor) {
 
   const light = shadeHex(baseColor, 0.36);
   const dark = shadeHex(baseColor, -0.22);
-  const px = 7;
-  const startX = 20;
-  const startY = 47;
   const rects = [];
 
   for (let row = 0; row < 8; row++) {
@@ -2173,49 +2164,75 @@ function renderSpaceInvaderSprite(repoName, baseColor) {
   return rects.join('');
 }
 
-function renderProjectCardSvg(repo, index) {
-  const width = 420;
-  const height = 152;
-  const lines = wrapLines(repo.description, 36, 3);
-  const tileBg = shadeHex(repo.languageColor, -0.72);
-  const tileBorder = shadeHex(repo.languageColor, -0.35);
-  const spriteRects = renderSpaceInvaderSprite(repo.name, repo.languageColor);
-  const bobBegin = `-${(index * 0.45).toFixed(2)}s`;
+/**
+ * One card, same box style as techstack.svg, holding a 3-per-row grid of small
+ * project tiles. Height comes from the number of rows; no JavaScript, no links.
+ */
+function renderProjectsSvg(repos = []) {
+  const width = 860;
+  const padX = 26;
+  const tileW = 261;
+  const tileH = 92;
+  const gap = 12;
+  const perRow = 3;
+  const gridTop = 52;
+  const rows = Math.max(1, Math.ceil(repos.length / perRow));
+  const height = gridTop + rows * tileH + (rows - 1) * gap + 22;
 
-  const descMarkup = lines
-    .map(
-      (line, i) =>
-        `<text x="114" y="${62 + i * 17}" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="11.5">${escapeXml(line)}</text>`
-    )
+  const tiles = repos
+    .map((repo, idx) => {
+      const col = idx % perRow;
+      const row = Math.floor(idx / perRow);
+      const tx = padX + col * (tileW + gap);
+      const ty = gridTop + row * (tileH + gap);
+      const textX = tx + 66;
+
+      const spriteTileX = tx + 12;
+      const spriteTileY = ty + 10;
+      const spriteRects = renderSpaceInvaderSprite(
+        repo.name,
+        repo.languageColor,
+        spriteTileX + 4,
+        spriteTileY + 4,
+        4.5
+      );
+      const bobBegin = `-${(idx * 0.15).toFixed(2)}s`;
+
+      const lines = wrapLines(repo.description, 30, 2);
+      const descMarkup = lines
+        .map(
+          (line, i) =>
+            `<text x="${textX}" y="${ty + 41 + i * 12}" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10">${escapeXml(line)}</text>`
+        )
+        .join('');
+
+      const langLabel = truncate(repo.language || 'Code', 13);
+      const dotCx = Number((tx + tileW - 12 - langLabel.length * 6 - 8).toFixed(1));
+
+      return `
+      <g>
+        <rect x="${tx}" y="${ty}" width="${tileW}" height="${tileH}" rx="8" fill="#0d131c" stroke="#1e2736" stroke-width="1.2"/>
+        <rect x="${spriteTileX}" y="${spriteTileY}" width="44" height="44" rx="8" fill="${shadeHex(repo.languageColor, -0.72)}" stroke="${shadeHex(repo.languageColor, -0.35)}" stroke-width="1.2"/>
+        <g shape-rendering="crispEdges">
+          <animateTransform attributeName="transform" type="translate" values="0 0;0 -1;0 0" dur="2s" begin="${bobBegin}" repeatCount="indefinite"/>
+          ${spriteRects}
+        </g>
+        <text x="${textX}" y="${ty + 26}" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="13" font-weight="700">${escapeXml(truncate(repo.name, 22))}</text>
+        ${descMarkup}
+        <text x="${textX}" y="${ty + 80}" fill="${COLORS.green}" font-family="${FONT_MONO}" font-size="10" font-weight="700">★ ${Number(repo.stars) || 0}</text>
+        <circle cx="${dotCx}" cy="${ty + 76.5}" r="3.2" fill="${escapeXml(repo.languageColor)}"/>
+        <text x="${tx + tileW - 12}" y="${ty + 80}" text-anchor="end" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="10">${escapeXml(langLabel)}</text>
+      </g>`;
+    })
     .join('');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Project ${escapeXml(repo.name)}">
-  <!-- Card background with subtle breathing border -->
-  <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${COLORS.bgCard}" stroke="${COLORS.borderBright}" stroke-width="1.5">
-    <animate attributeName="stroke-opacity" values="0.55;1;0.55" dur="3.6s" begin="${bobBegin}" repeatCount="indefinite" />
-  </rect>
+  const titleText = `projects: ${repos.map((r) => r.name).join(', ')}`;
 
-  <!-- Left: 64x64-style procedural pixel sprite on tinted tile -->
-  <rect x="14" y="40" width="76" height="76" rx="8" fill="${tileBg}" stroke="${tileBorder}" stroke-width="1.5" />
-  <g shape-rendering="crispEdges">
-    ${spriteRects}
-    <animateTransform attributeName="transform" type="translate" values="0 0;0 -1.5;0 0" dur="2.2s" begin="${bobBegin}" repeatCount="indefinite" />
-  </g>
-
-  <!-- Right: Repo Name, 3-line Description, Footer -->
-  <text x="114" y="38" fill="${COLORS.textPrimary}" font-family="${FONT_MONO}" font-size="14" font-weight="700">${escapeXml(truncate(repo.name, 28))}</text>
-  ${descMarkup}
-
-  <!-- Bottom Left: Green Star Count -->
-  <text x="114" y="132" fill="${COLORS.green}" font-family="${FONT_MONO}" font-size="12" font-weight="700">★ ${repo.stars}</text>
-
-  <!-- Bottom Right: Language Dot + Name -->
-  ${(() => {
-    const langLabel = truncate(repo.language, 14);
-    const dotCx = Number((402 - langLabel.length * 6.9 - 10).toFixed(1));
-    return `<circle cx="${dotCx}" cy="128" r="4.5" fill="${escapeXml(repo.languageColor)}" />
-  <text x="402" y="132" text-anchor="end" fill="${COLORS.textMuted}" font-family="${FONT_MONO}" font-size="11.5">${escapeXml(langLabel)}</text>`;
-  })()}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Projects">
+  <title>${escapeXml(titleText)}</title>
+  <rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="10" fill="${COLORS.bgCard}" stroke="${COLORS.border}" stroke-width="1.5"/>
+  <text x="26" y="32" fill="${COLORS.green}" font-family="${FONT_MONO}" font-size="11.5" font-weight="700" letter-spacing="1.4">&gt; PROJECTS</text>
+  ${tiles}
 </svg>`;
 }
 
@@ -3113,36 +3130,26 @@ function renderTechStackSvg(groups = [], sprites = new Map()) {
 </svg>`;
 }
 
-function buildProjectsTableHtml(repos) {
-  const rows = [];
-  for (let i = 0; i < repos.length; i += 2) {
-    const left = repos[i];
-    const right = repos[i + 1];
-    const leftCell = `    <td width="50%">
-      <a href="${escapeXml(left.url)}">
-        <img src="./assets/card-${i}.svg" width="100%" alt="${escapeXml(left.name)}" />
-      </a>
-    </td>`;
-    const rightCell = right
-      ? `    <td width="50%">
-      <a href="${escapeXml(right.url)}">
-        <img src="./assets/card-${i + 1}.svg" width="100%" alt="${escapeXml(right.name)}" />
-      </a>
-    </td>`
-      : `    <td width="50%"></td>`;
-    rows.push(`  <tr>\n${leftCell}\n${rightCell}\n  </tr>`);
-  }
-  return `<table width="100%" border="0" cellspacing="0" cellpadding="6">\n${rows.join('\n')}\n</table>`;
+function buildProjectsReadmeBlock(repos) {
+  const image = '<img src="./assets/projects.svg?v=1" width="100%" alt="Projects">';
+  const links = repos.map((r) => `[${r.name}](${r.url})`).join(' · ');
+  return `${image}\n\n${links}`;
 }
 
-async function updateReadmeProjectsTable(repos) {
+async function updateReadmeProjectsBlock(repos) {
   const startMarker = '<!-- PROJECTS:START -->';
   const endMarker = '<!-- PROJECTS:END -->';
-  const block = `${startMarker}\n${buildProjectsTableHtml(repos)}\n${endMarker}`;
+  const block = `${startMarker}\n${buildProjectsReadmeBlock(repos)}\n${endMarker}`;
 
-  let readme = await fs.readFile(README_PATH, 'utf8');
-  const eol = readme.includes('\r\n') ? '\r\n' : '\n';
+  const original = await fs.readFile(README_PATH, 'utf8');
+  const eol = original.includes('\r\n') ? '\r\n' : '\n';
   const normalizedBlock = block.replace(/\n/g, eol);
+
+  // Drop the old separate PROJECTS heading image block when it is still present.
+  let readme = original.replace(
+    /[ \t]*<p align="center">\s*<img src="\.\/assets\/projects-heading\.svg"[^>]*\/?>\s*<\/p>[ \t]*\r?\n?/i,
+    ''
+  );
 
   const startIdx = readme.indexOf(startMarker);
   const endIdx = readme.indexOf(endMarker);
@@ -3150,14 +3157,14 @@ async function updateReadmeProjectsTable(repos) {
   if (startIdx !== -1 && endIdx !== -1 && endIdx >= startIdx) {
     const updated =
       readme.slice(0, startIdx) + normalizedBlock + readme.slice(endIdx + endMarker.length);
-    if (updated !== readme) {
+    if (updated !== original) {
       await fs.writeFile(README_PATH, updated, 'utf8');
-      console.log(`[ok] Updated README.md project table (${repos.length} cards).`);
+      console.log(`[ok] Updated README.md projects block (${repos.length} tiles).`);
     }
     return;
   }
 
-  // Add markers around existing projects table or append if missing
+  // Add markers around an existing projects table or append if missing
   const tableMatch = readme.match(/<table\b[^>]*>[\s\S]*?<\/table>/i);
   if (tableMatch && tableMatch.index !== undefined) {
     const updated =
@@ -3165,11 +3172,11 @@ async function updateReadmeProjectsTable(repos) {
       normalizedBlock +
       readme.slice(tableMatch.index + tableMatch[0].length);
     await fs.writeFile(README_PATH, updated, 'utf8');
-    console.log(`[ok] Inserted markers and updated README.md (${repos.length} cards).`);
+    console.log(`[ok] Inserted markers and updated README.md (${repos.length} tiles).`);
   } else {
     const updated = readme.trimEnd() + eol + eol + normalizedBlock + eol;
     await fs.writeFile(README_PATH, updated, 'utf8');
-    console.log(`[ok] Appended projects markers to README.md (${repos.length} cards).`);
+    console.log(`[ok] Appended projects markers to README.md (${repos.length} tiles).`);
   }
 }
 
@@ -3210,23 +3217,24 @@ async function updateReadmeTechStack() {
   }
 }
 
-async function syncProjectCardsAndReadme(repos) {
-  await fs.mkdir(ASSETS_DIR, { recursive: true });
+async function removeLegacyProjectFiles() {
   const existing = await fs.readdir(ASSETS_DIR);
   for (const name of existing) {
-    const m = name.match(/^card-(\d+)\.svg$/);
-    if (m && Number(m[1]) >= repos.length) {
-      await fs.unlink(path.join(ASSETS_DIR, name));
-      console.log(`[ok] Removed stale ${path.join('assets', name)}`);
+    if (/^card-\d+\.svg$/.test(name) || name === 'projects-heading.svg') {
+      const stalePath = path.join(ASSETS_DIR, name);
+      await fs.unlink(stalePath);
+      console.log(`[ok] Removed ${path.relative(ROOT_DIR, stalePath)}`);
     }
   }
-  for (let i = 0; i < repos.length; i++) {
-    const outPath = path.join(ASSETS_DIR, `card-${i}.svg`);
-    const content = renderProjectCardSvg(repos[i], i).trim() + '\n';
-    await fs.writeFile(outPath, content, 'utf8');
-    console.log(`[ok] Wrote ${path.relative(ROOT_DIR, outPath)}`);
-  }
-  await updateReadmeProjectsTable(repos);
+}
+
+async function syncProjectAssetsAndReadme(repos) {
+  await fs.mkdir(ASSETS_DIR, { recursive: true });
+  const outPath = path.join(ASSETS_DIR, 'projects.svg');
+  await fs.writeFile(outPath, renderProjectsSvg(repos).trim() + '\n', 'utf8');
+  console.log(`[ok] Wrote ${path.relative(ROOT_DIR, outPath)}`);
+  await removeLegacyProjectFiles();
+  await updateReadmeProjectsBlock(repos);
 }
 
 async function fetchProjectsOnly() {
@@ -3312,7 +3320,7 @@ async function loadTechStackSprites(techStackConfig) {
 async function main() {
   if (PROJECTS_ONLY) {
     const repos = await fetchProjectsOnly();
-    await syncProjectCardsAndReadme(repos);
+    await syncProjectAssetsAndReadme(repos);
     return;
   }
 
@@ -3340,23 +3348,11 @@ async function main() {
     'pixel-room.svg': renderPixelRoomSvg(data),
     'about.svg': renderAboutSvg(data),
     'stats.svg': renderStatsSvg(data),
-    'projects-heading.svg': renderProjectsHeadingSvg(),
+    'projects.svg': renderProjectsSvg(data.repos),
     'techstack.svg': renderTechStackSvg(data.techStackGroups, sprites),
   };
 
-  data.repos.forEach((repo, i) => {
-    files[`card-${i}.svg`] = renderProjectCardSvg(repo, i);
-  });
-
-  // Delete any stale card-*.svg files beyond the current N projects
-  const existing = await fs.readdir(ASSETS_DIR);
-  for (const name of existing) {
-    const m = name.match(/^card-(\d+)\.svg$/);
-    if (m && Number(m[1]) >= data.repos.length) {
-      await fs.unlink(path.join(ASSETS_DIR, name));
-      console.log(`[ok] Removed stale ${path.join('assets', name)}`);
-    }
-  }
+  await removeLegacyProjectFiles();
 
   for (const [name, content] of Object.entries(files)) {
     const outPath = path.join(ASSETS_DIR, name);
@@ -3382,7 +3378,7 @@ async function main() {
     console.log(`[ok] Wrote static ${path.relative(ROOT_DIR, activityOutPath)}`);
   }
 
-  await updateReadmeProjectsTable(data.repos);
+  await updateReadmeProjectsBlock(data.repos);
   await updateReadmeTechStack();
 
   console.log('[tip] Open scripts/test-img.html in Chrome to inspect assets/activity.svg inside <img>.');
