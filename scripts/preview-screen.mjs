@@ -4,7 +4,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Resvg } from '@resvg/resvg-js';
-import { getSprite } from './sprites.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -21,26 +20,11 @@ try {
   if (match) avatarDataUri = match[1];
 } catch {}
 
-const projectsConfig = await mod.loadProjectsConfig();
-const repos = await mod.resolveSelectedProjects({
-  config: projectsConfig,
-  repoNodes: mod.SAMPLE_DATA.repos,
-  fetchSingleRepo: null,
-});
-
-const techStackConfig = await mod.loadTechStackConfig();
+const techStackConfig = await mod.loadTechStack();
 const techStackGroups = mod.resolveTechStack({
   config: techStackConfig,
   languageByteMap: new Map(Object.entries(mod.SAMPLE_DATA.languageBytes)),
 });
-
-const sprites = new Map(
-  await Promise.all(
-    (techStackConfig.groups || [])
-      .flatMap((group) => group.items || [])
-      .map(async (item) => [String(item.name), await getSprite(item)])
-  )
-);
 
 // Prefer the real counts/grid already in assets/activity.svg so the preview
 // matches the cards on the profile.
@@ -83,13 +67,12 @@ const activity = await loadActivityFromAsset();
 const data = {
   ...mod.SAMPLE_DATA,
   ...(activity || {}),
-  repos,
   techStackGroups,
   avatarDataUri,
   weatherScene: 'clear_day',
 };
 
-const pages = mod.buildScreenPages(data, sprites);
+const pages = mod.buildScreenPages(data);
 const { x, y, w, h } = mod.SCREEN_GEOMETRY;
 
 await fs.mkdir(PREVIEW_DIR, { recursive: true });

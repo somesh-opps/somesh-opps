@@ -1,6 +1,13 @@
 name: Refresh Pixel Room Profile
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'techstack.config.json'
+      - 'projects.config.json'
+      - 'package.json'
+      - 'scripts/**'
   schedule:
     - cron: '0 2 * * *'
   workflow_dispatch:
