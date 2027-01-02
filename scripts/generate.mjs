@@ -2720,7 +2720,7 @@ export function renderActivitySvg(data) {
   const translate = pos => pos ? `${12*pos[0]} ${12*pos[1]}` : '-360 0';
   // Move the head and neck individually. Store the rest by cell, recording
   // only arrival/departure times so a full calendar stays under 1 MiB.
-  const shades = ['#dcff77','#98ff71','#67f891','#48eca0','#32d99b','#27c392'];
+  const shades = ['#39d353','#26a641','#26a641','#26a641','#26a641','#26a641'];
   const switches = new Map();
   function toggle([x,y], step) {
     if (x<0 || x>=COLS) return;
@@ -2736,7 +2736,7 @@ export function renderActivitySvg(data) {
   }
   const tail = Array.from(switches.values(),({x,y,times})=>{
     const values = times.map((_,i)=>i%2).join(';');
-    return `<rect id="tail-${x}-${y}" x="${12*x+1}" y="${12*y+1}" width="10" height="10" rx="2" fill="#23b69f" opacity="0"><animate attributeName="opacity" ${common} values="${values}" keyTimes="${times.map(time).join(';')}"/></rect>`;
+    return `<rect id="tail-${x}-${y}" x="${12*x+1}" y="${12*y+1}" width="10" height="10" rx="2" fill="#26a641" opacity="0"><animate attributeName="opacity" ${common} values="${values}" keyTimes="${times.map(time).join(';')}"/></rect>`;
   }).join('\n');
   const body = shades.slice(0,frames.at(-1).body.length).map((fill,i)=>{
     const pad = i===0 ? .25 : 1;
@@ -2751,12 +2751,12 @@ export function renderActivitySvg(data) {
       const dx=x-u, dy=y-v, offset = i ? 2.5 : -2.5;
       return `${x*12+6+dx*2+dy*offset} ${y*12+6+dy*2+dx*offset}`;
     });
-    return `<g id="eye-${i}" transform="translate(-360 0)">${motion(values)}<rect x="-1.25" y="-1.25" width="2.5" height="2.5" fill="#0b1725"/></g>`;
+    return `<g id="eye-${i}" transform="translate(-360 0)">${motion(values)}<rect x="-1.25" y="-1.25" width="2.5" height="2.5" fill="#0d1117"/></g>`;
   }).join('');
   const marker = f => f.target ? translate([f.target.col,f.target.row]) : '-360 0';
   const target = `<g id="target" transform="translate(${marker(frames[0])})">
     ${motion(changes.map(i=>marker(frames[i])),changes)}
-    <path d="M4 0H0V4M8 0H12V4M0 8V12H4M12 8V12H8" fill="none" stroke="#ffdc65" stroke-width="2"/>
+    <path d="M4 0H0V4M8 0H12V4M0 8V12H4M12 8V12H8" fill="none" stroke="#f0f6fc" stroke-width="2"/>
   </g>`;
 
   // A clipped strip of pixel glyphs per digit works inside an SVG <img>.
@@ -2779,18 +2779,18 @@ export function renderActivitySvg(data) {
   const finish = frames.findIndex(f=>f.body.every(([x])=>x>=COLS));
   const banner = counts.length ? `<g id="finish" transform="translate(-800 0)">
     ${motion(['-800 0','0 0'],[0,finish])}
-    <rect x="212" y="23" width="200" height="38" rx="4" fill="#0e1c21" stroke="#55e8a1"/>
-    <path d="M226 42h12m-6 -6v12m154 -6h12m-6 -6v12" stroke="#ffd557" stroke-width="3"/>
-    ${renderPixelText({text:'BOARD CLEAR',x:312,y:35,pixelSize:2,fill:'#abff82',align:'center'})}
+    <rect x="212" y="23" width="200" height="38" rx="4" fill="#0e131b" stroke="#39d353"/>
+    <path d="M226 42h12m-6 -6v12m154 -6h12m-6 -6v12" stroke="#3fb950" stroke-width="3"/>
+    ${renderPixelText({text:'BOARD CLEAR',x:312,y:35,pixelSize:2,fill:'#39d353',align:'center'})}
   </g>` : '';
   const progress = changes.map(i=>counts.length ? (frames[i].eaten*624/counts.length).toFixed(2) : '0');
   const stats = [
-    ['CURRENT STREAK', data.currentStreak, '#80f2a0'],
-    ['BEST STREAK', data.longestStreak, '#c3a5ff'],
-    ['PAST YEAR', data.totalContributions, '#70e4ef'],
+    ['CURRENT STREAK', data.currentStreak, '#f0f6fc'],
+    ['BEST STREAK', data.longestStreak, '#f0f6fc'],
+    ['PAST YEAR', data.totalContributions, '#f0f6fc'],
   ].map(([label,n,fill],i)=>{
     const y=104+43*i;
-    return text(696,y,label,10.5,'#a1b2c5','letter-spacing="1"')+
+    return text(696,y,label,10.5,'#8b949e','letter-spacing="1"')+
       text(696,y+20,n+(i===2?'':n===1?' day':' days'),18,fill);
   }).join('');
   const legend = palette.slice(1).map((c,i)=>`<rect x="${549+i*15}" y="200" width="11" height="11" rx="2" fill="${c}"/>`).join('');
@@ -2798,15 +2798,15 @@ export function renderActivitySvg(data) {
   <defs>
     <clipPath id="field"><rect x="-1" y="-1" width="626" height="86"/></clipPath>
     <clipPath id="digits"><rect width="60" height="7"/></clipPath>
-    <linearGradient id="charge"><stop stop-color="#22bda0"/><stop offset="1" stop-color="#c1fa61"/></linearGradient>
+    <linearGradient id="charge"><stop stop-color="#26a641"/><stop offset="1" stop-color="#39d353"/></linearGradient>
   </defs>
-  <rect x="1" y="1" width="858" height="242" rx="11" fill="#101621" stroke="#263449" stroke-width="2"/>
-  <path d="M27 40H36V26H48V34H58" fill="none" stroke="#6ff69a" stroke-width="6"/>
-  <rect x="54" y="29" width="10" height="10" rx="2" fill="#d5ff74"/><path d="M60 31h2v2h-2zm0 5h2v2h-2z"/>
-  ${renderPixelText({text:'CONTRIBUTION SNAKE',x:76,y:26,pixelSize:2,fill:'#e8f4ff'})}
-  ${text(651,38,'52 WEEKS',12,'#92a7bd','text-anchor="end" letter-spacing="1.6"')}
-  <rect x="18" y="59" width="644" height="104" rx="7" fill="#080e18" stroke="#2c4057"/>
-  <path d="M18 73V59H32M648 59H662V73M18 149V163H32M648 163H662V149" fill="none" stroke="#51839a" stroke-width="2"/>
+  <rect x="1" y="1" width="858" height="242" rx="11" fill="#111720" stroke="#222b38" stroke-width="2"/>
+  <path d="M27 40H36V26H48V34H58" fill="none" stroke="#26a641" stroke-width="6"/>
+  <rect x="54" y="29" width="10" height="10" rx="2" fill="#39d353"/><path d="M60 31h2v2h-2zm0 5h2v2h-2z"/>
+  ${renderPixelText({text:'CONTRIBUTION SNAKE',x:76,y:26,pixelSize:2,fill:'#3fb950'})}
+  ${text(651,38,'52 WEEKS',12,'#8b949e','text-anchor="end" letter-spacing="1.6"')}
+  <rect x="18" y="59" width="644" height="104" rx="7" fill="#0d1117" stroke="#36465d"/>
+  <path d="M18 73V59H32M648 59H662V73M18 149V163H32M648 163H662V149" fill="none" stroke="#36465d" stroke-width="2"/>
   <g transform="translate(28 69)"><g clip-path="url(#field)">
     ${grid}
     ${target}
@@ -2815,20 +2815,20 @@ export function renderActivitySvg(data) {
     ${eyes}
     ${banner}
   </g></g>
-  ${text(28,211,'DAYS CLEARED',11.5,'#acbdcf','letter-spacing="1"')}
-  ${counter('eaten',139,198,3,2,'#9efa8e')}
-  ${text(180,211,'/ '+counts.length,14,'#a1b2c5')}
-  <path d="M292 204v-4h4m5 0h4v4m0 5v4h-4m-5 0h-4v-4" fill="none" stroke="#ffdc65" stroke-width="2"/>
-  ${text(315,211,'NEXT TARGET',11,'#e8cd79','letter-spacing="1"')}
-  ${text(509,210,'LESS',10.5,'#99abc1')}${legend}${text(613,210,'MORE',10.5,'#99abc1')}
-  <rect x="28" y="179" width="624" height="5" rx="2" fill="#25364a"/>
+  ${text(28,211,'DAYS CLEARED',11.5,'#8b949e','letter-spacing="1"')}
+  ${counter('eaten',139,198,3,2,'#f0f6fc')}
+  ${text(180,211,'/ '+counts.length,14,'#8b949e')}
+  <path d="M292 204v-4h4m5 0h4v4m0 5v4h-4m-5 0h-4v-4" fill="none" stroke="#f0f6fc" stroke-width="2"/>
+  ${text(315,211,'NEXT TARGET',11,'#8b949e','letter-spacing="1"')}
+  ${text(509,210,'LESS',10.5,'#8b949e')}${legend}${text(613,210,'MORE',10.5,'#8b949e')}
+  <rect x="28" y="179" width="624" height="5" rx="2" fill="#36465d"/>
   <rect id="progress" x="28" y="179" width="0" height="5" rx="2" fill="url(#charge)"><animate attributeName="width" ${common} values="${progress.join(';')}" keyTimes="${changes.map(time).join(';')}"/></rect>
-  <rect x="678" y="15" width="166" height="214" rx="8" fill="#0a101b" stroke="#29374a"/>
-  <path d="M696 83H826" stroke="#29374a"/>
-  <path fill="#ffd557" d="M699 29h7v2h2v8h-2v2h-7v-2h-2v-8h2z"/>
-  <path fill="#b57c29" d="M702 31h2v8h-2z"/>
-  ${text(717,40,'SCORE',12,'#ffd557','letter-spacing="2"')}
-  ${counter('score',696,50,6,3,'#ffe473')}
+  <rect x="678" y="15" width="166" height="214" rx="8" fill="#0e131b" stroke="#222b38"/>
+  <path d="M696 83H826" stroke="#222b38"/>
+  <path fill="#3fb950" d="M699 29h7v2h2v8h-2v2h-7v-2h-2v-8h2z"/>
+  <path fill="#0d1117" d="M702 31h2v8h-2z"/>
+  ${text(717,40,'SCORE',12,'#3fb950','letter-spacing="2"')}
+  ${counter('score',696,50,6,3,'#f0f6fc')}
   ${stats}
 </svg>`;
   if (Buffer.byteLength(svg) >= 1024*1024) throw new Error('Snake card exceeds the 1 MiB limit');
