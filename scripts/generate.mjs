@@ -2720,7 +2720,7 @@ export function renderActivitySvg(data) {
   const translate = pos => pos ? `${12*pos[0]} ${12*pos[1]}` : '-360 0';
   // Move the head and neck individually. Store the rest by cell, recording
   // only arrival/departure times so a full calendar stays under 1 MiB.
-  const shades = ['#39d353','#26a641','#26a641','#26a641','#26a641','#26a641'];
+  const shades = ['#ffffff','#ffffff','#ffffff','#ffffff','#ffffff','#ffffff'];
   const switches = new Map();
   function toggle([x,y], step) {
     if (x<0 || x>=COLS) return;
@@ -2736,7 +2736,7 @@ export function renderActivitySvg(data) {
   }
   const tail = Array.from(switches.values(),({x,y,times})=>{
     const values = times.map((_,i)=>i%2).join(';');
-    return `<rect id="tail-${x}-${y}" x="${12*x+1}" y="${12*y+1}" width="10" height="10" rx="2" fill="#26a641" opacity="0"><animate attributeName="opacity" ${common} values="${values}" keyTimes="${times.map(time).join(';')}"/></rect>`;
+    return `<rect id="tail-${x}-${y}" x="${12*x+1}" y="${12*y+1}" width="10" height="10" rx="2" fill="#ffffff" opacity="0"><animate attributeName="opacity" ${common} values="${values}" keyTimes="${times.map(time).join(';')}"/></rect>`;
   }).join('\n');
   const body = shades.slice(0,frames.at(-1).body.length).map((fill,i)=>{
     const pad = i===0 ? .25 : 1;
