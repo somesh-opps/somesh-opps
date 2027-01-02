@@ -2252,10 +2252,6 @@ export function renderPixelRoomSvg(data) {
       <!-- Windowsill -->
       <rect x="26" y="236" width="228" height="12" fill="#6d4831" />
       <rect x="26" y="246" width="228" height="4" fill="#3b2619" />
-      <!-- Small wall shelf under window -->
-      <rect x="74" y="268" width="132" height="10" fill="#5c3c28" />
-      <rect x="86" y="278" width="8" height="8" fill="#3b2619" />
-      <rect x="186" y="278" width="8" height="8" fill="#3b2619" />
     </g>
 
     <!-- LEFT FLOOR: Potted Green Plant -->
