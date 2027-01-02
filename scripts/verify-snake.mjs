@@ -127,10 +127,10 @@ function verifyArcade(svg, quiet, failures, byteSize) {
       ensure(Number.isInteger(col) && col>=0 && col<COLS && Number.isInteger(row) && row>=0 &&
         row<ROWS && Number.isInteger(count) && count>=0 && !cells.has(key), 'Bad grid cell '+key);
       ensure(+a.x===col*12+1 && +a.y===row*12+1, 'Misaligned cell '+key);
-      if (!count) ensure(!m[2] && a.fill==='#233044', 'Invalid empty cell '+key);
+      if (!count) ensure(!m[2] && a.fill==='#161b22', 'Invalid empty cell '+key);
       const change = parseAttrs(m[2]||'');
-      if (count) ensure(change.attributeName==='fill' && change.values===a.fill+';#233044' &&
-        a.fill!=='#233044', 'Bad cell animation '+key);
+      if (count) ensure(change.attributeName==='fill' && change.values===a.fill+';#161b22' &&
+        a.fill!=='#161b22', 'Bad cell animation '+key);
       cells.set(key, {col,row,count,date:a['data-date'],at:change.keyTimes});
     }
     ensure(cells.size===COLS*ROWS,'Incomplete grid');

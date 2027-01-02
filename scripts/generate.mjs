@@ -2698,7 +2698,7 @@ export function renderActivitySvg(data) {
     return {col, row, date:day?.date || `w${col}d${row}`, count:day?.contributionCount || 0};
   });
   const counts = cells.map(c=>c.count).filter(Boolean).sort((a,b)=>a-b);
-  const palette = ['#233044','#196f85','#1ac3cd','#9972fb','#ff6ab0'];
+  const palette = ['#161b22','#0e4429','#006d32','#26a641','#39d353'];
   const limits = [.25,.5,.75].map(q=>counts[Math.floor((counts.length-1)*q)]);
   const color = n => !n ? palette[0] : counts[0] === counts.at(-1) ? palette[2]
     : palette[1 + limits.filter(limit=>n>limit).length];
