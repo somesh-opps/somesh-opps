@@ -9,7 +9,8 @@ on:
       - 'package.json'
       - 'scripts/**'
   schedule:
-    - cron: '0 2 * * *'
+    # Refresh Kolkata daylight and cloud conditions for the window and lamp.
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
