@@ -2,7 +2,7 @@
   <img src="./assets/pixel-room.svg" width="100%" alt="Somesh Kumar Sahoo — Pixel Room" />
 </p>
 
-<sub>The window shows the weather in India right now. The monitor scrolls my latest commits; the shelf holds a book for each language I write.</sub>
+<sub>The window shows the weather in Kolkata. The monitor cycles through my profile, tech stack and activity. The shelves hold my twisty puzzle collection.</sub>
 
 [GitHub](https://github.com/somesh-opps)
 

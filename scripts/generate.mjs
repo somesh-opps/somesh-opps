@@ -2047,6 +2047,56 @@ function renderDeskLamp(scene) {
       </g>`;
 }
 
+function puzzleShelf(row) {
+  const p = (d, fill = 'none') => `<path d="${d}" fill="${fill}"/>`;
+  const item = (name,x,y,s,body) =>
+    `<g transform="translate(${x} ${y}) scale(${s})" stroke="#080f1d" stroke-width="1.8" stroke-linejoin="round" shape-rendering="geometricPrecision"><title>${name}</title>${body}</g>`;
+
+  function cube(n,top,left,right,fisher=false) {
+    let art = p('M0 -42L20 -33L0 -24L-20 -33Z',top)
+      + p('M-20 -33L0 -24V0L-20 -9Z',left)
+      + p('M0 -24L20 -33V-9L0 0Z',right);
+    for (let i=1;i<n;i++) {
+      const t=i/n, x=20*(fisher ? (i===1 ? .23 : .77) : t);
+      art += p(`M-20 ${-33+24*t}l20 9 20 -9M${-x} ${-24-.45*x}v24M${x} ${-24-.45*x}v24`);
+      if (!fisher) art += p(`M${-x} ${-24-.45*x}l20 -9M${x} ${-24-.45*x}l-20 -9`);
+    }
+    if (fisher) art += p('M-5 -40V-26M5 -40V-26M-15 -35H15M-15 -31H15');
+    return art;
+  }
+
+  if (row===1) return [
+    item('3×3',655,191,.94,cube(3,'#fff6ce','#22d99b','#ff4947')),
+    item('Pyraminx',701,191,1,
+      p('M0 -41L-21 -5L5 0Z','#ffda37')+
+      p('M0 -41L5 0L21 -8Z','#ff6034')+
+      p('M-7 -29L1.7 -27.3L7 -30M-14 -17L3.3 -13.7L14 -19M-7 -29L-4 -2M1.7 -27.3L-12.3 -3.3M-14 -17L-12.3 -3.3M3.3 -13.7L-4 -2M1.7 -27.3L17 -5M7 -30L10.3 -2.7M14 -19L17 -5M3.3 -13.7L10.3 -2.7')),
+    item('Penrose',747,191,.96,
+      p('M-19 -32Q-19 -35 -14 -36L0 -42L19 -34L0 -23Z','#ff5059')+
+      p('M-19 -32L0 -25L19 -34V-12Q19 -8 13 -6L4 -1Q0 1 -5 -2L-19 -8Z','#43b5ff')+
+      p('M-6 -27Q6 -32 6 -23V-2L0 0V-21Q0 -26 -6 -27Z','#ff5059')+
+      p('M-19 -24L0 -17L19 -26M-19 -16L0 -9L19 -18M-13 -7V-30L6 -39M-6 -3V-27L13 -36M13 -6V-31L-6 -39M6 -28L-13 -36')),
+    item('Fisher Cube',793,191,.94,cube(3,'#ffdf38','#4295ff','#ff6538',true))
+  ].join('');
+
+  const ring = ['#fc5369','#ffae34','#26cc82','#409bff','#b07bff'].map((c,i)=>
+    `<g transform="rotate(${i*72})">`+
+    p('M-8.72 -12H8.72L14.11 -19.42L0 -24L-14.11 -19.42Z',c)+
+    p('M-4 -12L-6 -18L-8 -21M4 -12L6 -18L8 -21M-6 -18H6M-12 -16L-5 -15M12 -16L5 -15M-4 -12L-2 -6L2 -6L4 -12M2 -6L5.09 -3.76')+'</g>'
+  ).join('');
+  return [
+    item('Twisted cube',664,285,1.08,
+      p('M-22 -39L5 -45L22 -38L-5 -31Z','#ffe044')+
+      p('M-22 -39L-5 -31L22 -38Q5 -21 22 -4L-8 0L-22 -7Q-6 -22 -22 -39Z','#21c9ef')+
+      p('M-5 -31L22 -38Q5 -21 22 -4Z','#ff4953')+
+      p('M-14 -19L-8 0L-22 -7Z','#ff9135')+
+      p('M-13 -41L4 -33M-4 -43L13 -36M-16 -36L11 -43M-11 -34L16 -40M-15 -26L4 -22L15 -27M-15 -15L12 -14L15 -17M-16 -36L-8 -25L-6 -15L1 -1M-11 -34L-2 -23L3 -14L12 -3M4 -33L8 -24L15 -11M13 -36L12 -26L14 -16')),
+    item('Megaminx',724,261,1,
+      p('M-8.72 -12H8.72L14.11 4.58L0 14.83L-14.11 4.58Z','#edf7ff')+ring),
+    item('4×4',784,285,1.16,cube(4,'#ffdc39','#ff5244','#497aff'))
+  ].join('');
+}
+
 export function renderPixelRoomSvg(data) {
   const width = 860;
   const height = 480;
@@ -2087,25 +2137,6 @@ export function renderPixelRoomSvg(data) {
     }
   }
   const nameY = signY + Math.round((signH - 7 * namePx) / 2);
-
-  // Upper shelf books (1 per top language, up to 6)
-  const books = data.topLanguages.slice(0, 6);
-  const bookHeights = [40, 34, 44, 36, 42, 32];
-  const bookEls = books
-    .map((lang, i) => {
-      const bw = 16;
-      const bh = bookHeights[i % bookHeights.length];
-      const bx = 646 + i * 20;
-      const by = 192 - bh;
-      const hi = shadeHex(lang.color, 0.25);
-      const sh = shadeHex(lang.color, -0.25);
-      return `
-        <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="${escapeXml(lang.color)}" />
-        <rect x="${bx}" y="${by}" width="4" height="${bh}" fill="${hi}" />
-        <rect x="${bx + 12}" y="${by}" width="4" height="${bh}" fill="${sh}" />
-        <rect x="${bx + 2}" y="${by + 6}" width="12" height="3" fill="#f0e8d4" opacity="0.65" />`;
-    })
-    .join('');
 
   // Paged terminal slideshow on the monitor screen (SMIL only, deterministic)
   const screenPages = buildScreenPages(data);
@@ -2302,21 +2333,15 @@ export function renderPixelRoomSvg(data) {
       <circle cx="718" cy="76" r="3" fill="#181c22" />
     </g>
 
-    <!-- RIGHT: Two Wall Shelves + Top Language Books -->
+    <!-- Twisty puzzle collection -->
     <g shape-rendering="crispEdges">
-      <!-- Upper shelf + books -->
-      ${bookEls}
-      <!-- Small framed/stacked pixel item on right end of upper shelf -->
-      <rect x="776" y="168" width="24" height="24" fill="#2d3748" />
-      <rect x="780" y="172" width="16" height="16" fill="#3fb950" />
-      <rect x="784" y="176" width="8" height="8" fill="#f0e8d4" />
-
+      ${puzzleShelf(1)}
       <rect x="632" y="192" width="184" height="10" fill="#68452f" />
       <rect x="632" y="200" width="184" height="4" fill="#3e2719" />
       <rect x="648" y="204" width="8" height="8" fill="#2b1b11" />
       <rect x="792" y="204" width="8" height="8" fill="#2b1b11" />
 
-      <!-- Lower shelf -->
+      ${puzzleShelf(2)}
       <rect x="632" y="286" width="184" height="10" fill="#68452f" />
       <rect x="632" y="294" width="184" height="4" fill="#3e2719" />
       <rect x="648" y="298" width="8" height="8" fill="#2b1b11" />
