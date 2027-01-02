@@ -2047,54 +2047,135 @@ function renderDeskLamp(scene) {
       </g>`;
 }
 
-function puzzleShelf(row) {
-  const p = (d, fill = 'none') => `<path d="${d}" fill="${fill}"/>`;
-  const item = (name,x,y,s,body) =>
-    `<g transform="translate(${x} ${y}) scale(${s})" stroke="#080f1d" stroke-width="1.8" stroke-linejoin="round" shape-rendering="geometricPrecision"><title>${name}</title>${body}</g>`;
+// Both ledges share a shallow viewing angle. Each puzzle rests inside the top plane.
+function puzzleShelf(y) {
+  const upper = y === 192;
+  const id = 'pr-rack-' + y;
+  const paint = (name) => `url(#${id}-${name})`;
+  const gradient = (name, light, dark) =>
+    `<linearGradient id="${id}-${name}" x2="25%" y2="100%"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient>`;
+  const defs = [
+    gradient('ivory', '#f6e9cf', '#c9c2ad'),
+    gradient('green', '#51b48e', '#23705e'),
+    gradient('red', '#e46955', '#9c3933'),
+    gradient('blue', '#549ddb', '#2b588a'),
+    gradient('orange', '#ed9751', '#b54f29'),
+    gradient('gold', '#f4d46b', '#cf9235'),
+    `<radialGradient id="${id}-contact"><stop stop-color="#100b0a" stop-opacity=".98"/><stop offset=".54" stop-color="#190f0b" stop-opacity=".77"/><stop offset="1" stop-color="#1c110e" stop-opacity="0"/></radialGradient>`,
+  ].join('');
 
-  function cube(n,top,left,right,fisher=false) {
-    let art = p('M0 -42L20 -33L0 -24L-20 -33Z',top)
-      + p('M-20 -33L0 -24V0L-20 -9Z',left)
-      + p('M0 -24L20 -33V-9L0 0Z',right);
-    for (let i=1;i<n;i++) {
-      const t=i/n, x=20*(fisher ? (i===1 ? .23 : .77) : t);
-      art += p(`M-20 ${-33+24*t}l20 9 20 -9M${-x} ${-24-.45*x}v24M${x} ${-24-.45*x}v24`);
-      if (!fisher) art += p(`M${-x} ${-24-.45*x}l20 -9M${x} ${-24-.45*x}l-20 -9`);
+  const path = (d, fill = 'none', extra = '') => `<path d="${d}" fill="${fill}" ${extra}/>`;
+  const place = (name, x, width, art) => `<g transform="translate(${x} 0)" shape-rendering="geometricPrecision">
+    <title>${name}</title>
+    <ellipse cx="2" cy="3.2" rx="${width * .72}" ry="3.5" fill="${paint('contact')}"/>
+    <g stroke="#131a25" stroke-width=".8" stroke-linejoin="round">${art}</g>
+  </g>`;
+
+  // Rounded stickers on dark plastic. Narrow tops keep the perspective close to eye level.
+  function cube(n, size, turn, front, side, top, fisher = false) {
+    const depth = upper ? .17 : .21;
+    const a = Math.cos(turn), b = Math.sin(turn);
+    const edge = 20 / n;
+    function face(matrix, color, kind) {
+      let art = '<rect width="20" height="20" rx=".65" fill="#18202b" stroke-width=".65"/>';
+      if (fisher && kind === 'top') {
+        art += path('M0 0H20V20H0Z', paint(color));
+        art += path('M0 5L15 20M5 0L20 15M0 15L15 0M5 20L20 5');
+      } else {
+        const cols = fisher ? [0, 4.5, 15.5, 20] : Array.from({length:n+1}, (_, i) => i * edge);
+        for (let j=0; j<n; j++) for (let i=0; i<n; i++) {
+          const x = cols[i]+.42, y = j*edge+.42, w = cols[i+1]-cols[i]-.84;
+          art += `<rect x="${x}" y="${y}" width="${w}" height="${edge-.84}" rx=".73" fill="${paint(color)}" stroke="none"/>`;
+          art += path(`M${x+.65} ${y+.38}h${w-1.3}`, 'none', 'stroke="#fff4cf" stroke-width=".36" opacity=".36"');
+        }
+      }
+      if (kind === 'side') art += '<rect width="20" height="20" stroke="none" fill="#09152b" opacity=".29"/>';
+      return `<g transform="matrix(${matrix.map(v=>v.toFixed(4)).join(' ')})">${art}</g>`;
     }
-    if (fisher) art += p('M-5 -40V-26M5 -40V-26M-15 -35H15M-15 -31H15');
-    return art;
+    const x = -10*(a+b), z = depth*(a+b)*10;
+    return `<g transform="translate(0 3) scale(${size/20})">`+
+      face([a,depth*b,-b,depth*a,x+20*b,-20-z],top,'top')+
+      face([a,depth*b,0,1,x,-20+z-20*depth*b],front,'front')+
+      face([b,-depth*a,0,1,x+20*a,-20+z],side,'side')+'</g>';
   }
 
-  if (row===1) return [
-    item('3×3',655,191,.94,cube(3,'#fff6ce','#22d99b','#ff4947')),
-    item('Pyraminx',701,191,1,
-      p('M0 -41L-21 -5L5 0Z','#ffda37')+
-      p('M0 -41L5 0L21 -8Z','#ff6034')+
-      p('M-7 -29L1.7 -27.3L7 -30M-14 -17L3.3 -13.7L14 -19M-7 -29L-4 -2M1.7 -27.3L-12.3 -3.3M-14 -17L-12.3 -3.3M3.3 -13.7L-4 -2M1.7 -27.3L17 -5M7 -30L10.3 -2.7M14 -19L17 -5M3.3 -13.7L10.3 -2.7')),
-    item('Penrose',747,191,.96,
-      p('M-19 -32Q-19 -35 -14 -36L0 -42L19 -34L0 -23Z','#ff5059')+
-      p('M-19 -32L0 -25L19 -34V-12Q19 -8 13 -6L4 -1Q0 1 -5 -2L-19 -8Z','#43b5ff')+
-      p('M-6 -27Q6 -32 6 -23V-2L0 0V-21Q0 -26 -6 -27Z','#ff5059')+
-      p('M-19 -24L0 -17L19 -26M-19 -16L0 -9L19 -18M-13 -7V-30L6 -39M-6 -3V-27L13 -36M13 -6V-31L-6 -39M6 -28L-13 -36')),
-    item('Fisher Cube',793,191,.94,cube(3,'#ffdf38','#4295ff','#ff6538',true))
-  ].join('');
+  function pyraminx() {
+    return path('M-16 3L-1 -24L7 5Z',paint('gold'))+
+      path('M-1 -24L16 1L7 5Z',paint('orange'))+
+      path('M-6 -15L1.67 -14.33L4.67 -15.67M-11 -6L4.33 -4.67L10.33 -7.33M-6 -15L-.67 4.33M1.67 -14.33L-8.33 3.67M-11 -6L-8.33 3.67M4.33 -4.67L-.67 4.33M1.67 -14.33L13 2.33M4.67 -15.67L10 3.67M10.33 -7.33L13 2.33M4.33 -4.67L10 3.67')+
+      path('M-1 -23L7 5L16 1Z','#101c31','opacity=".26" stroke="none"');
+  }
 
-  const ring = ['#fc5369','#ffae34','#26cc82','#409bff','#b07bff'].map((c,i)=>
-    `<g transform="rotate(${i*72})">`+
-    p('M-8.72 -12H8.72L14.11 -19.42L0 -24L-14.11 -19.42Z',c)+
-    p('M-4 -12L-6 -18L-8 -21M4 -12L6 -18L8 -21M-6 -18H6M-12 -16L-5 -15M12 -16L5 -15M-4 -12L-2 -6L2 -6L4 -12M2 -6L5.09 -3.76')+'</g>'
-  ).join('');
-  return [
-    item('Twisted cube',664,285,1.08,
-      p('M-22 -39L5 -45L22 -38L-5 -31Z','#ffe044')+
-      p('M-22 -39L-5 -31L22 -38Q5 -21 22 -4L-8 0L-22 -7Q-6 -22 -22 -39Z','#21c9ef')+
-      p('M-5 -31L22 -38Q5 -21 22 -4Z','#ff4953')+
-      p('M-14 -19L-8 0L-22 -7Z','#ff9135')+
-      p('M-13 -41L4 -33M-4 -43L13 -36M-16 -36L11 -43M-11 -34L16 -40M-15 -26L4 -22L15 -27M-15 -15L12 -14L15 -17M-16 -36L-8 -25L-6 -15L1 -1M-11 -34L-2 -23L3 -14L12 -3M4 -33L8 -24L15 -11M13 -36L12 -26L14 -16')),
-    item('Megaminx',724,261,1,
-      p('M-8.72 -12H8.72L14.11 4.58L0 14.83L-14.11 4.58Z','#edf7ff')+ring),
-    item('4×4',784,285,1.16,cube(4,'#ffdc39','#ff5244','#497aff'))
-  ].join('');
+  function penrose() {
+    return path('M-12 -17L-6 -20L12 -18L7 -14Z','#df685b')+
+      path('M-12 -17L4 -16Q7 -16 9 -17L12 -18V.3Q12 2 9 3L6 4Q5 5 2 5L-12 3Z',paint('blue'))+
+      path('M5 -16L12 -18V.3Q12 2 9 3L5 5Z','#102443','opacity=".33" stroke="none"')+
+      path('M0 -16Q7 -18 7 -12V4L4 5V-12Q4 -15 0 -16Z',paint('red'))+
+      path('M-12 -10L3 -9Q5 -8.7 7 -9.6L12 -11M-12 -3.5L3 -2Q5 -1.7 7 -2.6L12 -4M-6.6 3.7V-16.6M-1.3 4.4V-16.3M9.6 2.8V-17.3')+
+      path('M-6.6 -16.6L0 -19.4M-1.3 -16.3L5.6 -18.7M9.6 -17.3L-8 -18.9M6 -16.5L-10 -17.8','none','stroke-width=".35"');
+  }
+
+  function twist() {
+    return path('M-13 -17L-6 -21L13 -19L6 -15Z',paint('gold'))+
+      path('M-13 -17L6 -15L13 -19Q5 -7 13 3L-6 5L-13 1Q-5 -7 -13 -17Z',paint('blue'))+
+      path('M-13 -17L6 -15L13 -19Q5 -7 13 3Z',paint('red'))+
+      path('M-13 -17Q-5 -7 -13 1L-6 5Z',paint('orange'))+
+      path('M-7 -16.4L0 -20.4M0 -15.6L7 -19.6M-11 -18.3L8 -16.3M-8 -19.7L11 -17.7','none','stroke-width=".4"')+
+      path('M-9.5 -10L-4 -10L9.5 -12M-9.5 -4L4 -4L9.5 -3M-7 -16L.5 -11L7 -2M0 -15.5L6 -11.5L9.5 -4M-10 -11L-3 -4L1 4M-7 -11L1 -4L7 3.7');
+  }
+
+  // A dodecahedron resting on a pentagonal base, viewed slightly from above.
+  function megaminx() {
+    const ring = (h, radius, offset) => Array.from({length:5}, (_, i) => {
+      const angle = (i+offset)*Math.PI*2/5;
+      return [radius*Math.sin(angle), h, radius*Math.cos(angle)];
+    });
+    const a=ring(.795,.607,.14), b=ring(.188,.982,.14);
+    const c=ring(-.188,.982,.64), d=ring(-.795,.607,.64);
+    const faces = [[a,'#e9c460']];
+    for (let i=0; i<5; i++) {
+      const j=(i+1)%5;
+      faces.push([[a[i],a[j],b[j],c[i],b[i]],['#5b93be','#62728c','#58777f','#a36499','#dcd8bd'][i]]);
+      faces.push([[c[i],b[j],c[j],d[j],d[i]],['#c66641','#537889','#8e828d','#559879','#c24e4c'][i]]);
+    }
+    const project = ([x,h,z]) => [x*15, -8.5-h*14.7+z*3];
+    const point = v => project(v).map(t=>t.toFixed(2)).join(' ');
+    const mix = (a,b,t) => a.map((x,i)=>x+(b[i]-x)*t);
+    return faces.map(([face, color])=>{
+      const center = face.reduce((sum,v)=>sum.map((x,i)=>x+v[i]/5),[0,0,0]);
+      if (center[2]+center[1]*.2<=0) return '';
+      const inner = face.map(v=>mix(center,v,.42));
+      let lines = 'M'+inner.map(point).join('L')+'Z';
+      for (let i=0;i<5;i++) {
+        const j=(i+1)%5;
+        lines += 'M'+point(mix(face[i],face[j],.31))+'L'+point(inner[i])+
+                 'M'+point(mix(face[i],face[j],.69))+'L'+point(inner[j]);
+      }
+      return path('M'+face.map(point).join('L')+'Z',color)+path(lines,'none','stroke-width=".6"');
+    }).join('');
+  }
+
+  const puzzles = upper ? [
+    place('3×3',665,25,cube(3,20,.36,'green','red','ivory')),
+    place('Pyraminx',705,32,pyraminx()),
+    place('Penrose',746,24,penrose()),
+    place('Fisher Cube',782,26,cube(3,20,.45,'orange','blue','gold',true)),
+  ] : [
+    place('Twisted cube',680,26,twist()),
+    place('Megaminx',724,30,megaminx()),
+    place('4×4',768,28,cube(4,22,.32,'red','blue','gold')),
+  ];
+  return `<g transform="translate(0 ${y-3})" shape-rendering="crispEdges">
+      <defs>${defs}</defs>
+      <rect x="632" width="184" height="7" fill="#83583b"/>
+      <rect x="632" y="1" width="184" height="2" fill="#70482e"/>
+      ${puzzles.join('')}
+      <rect x="632" y="7" width="184" height="6" fill="#68452f"/>
+      <rect x="632" y="7" width="184" height="1" fill="#926043"/>
+      <rect x="632" y="12" width="184" height="3" fill="#3e2719"/>
+      <rect x="648" y="15" width="8" height="8" fill="#2b1b11"/>
+      <rect x="792" y="15" width="8" height="8" fill="#2b1b11"/>
+    </g>`;
 }
 
 export function renderPixelRoomSvg(data) {
@@ -2334,19 +2415,8 @@ export function renderPixelRoomSvg(data) {
     </g>
 
     <!-- Twisty puzzle collection -->
-    <g shape-rendering="crispEdges">
-      ${puzzleShelf(1)}
-      <rect x="632" y="192" width="184" height="10" fill="#68452f" />
-      <rect x="632" y="200" width="184" height="4" fill="#3e2719" />
-      <rect x="648" y="204" width="8" height="8" fill="#2b1b11" />
-      <rect x="792" y="204" width="8" height="8" fill="#2b1b11" />
-
-      ${puzzleShelf(2)}
-      <rect x="632" y="286" width="184" height="10" fill="#68452f" />
-      <rect x="632" y="294" width="184" height="4" fill="#3e2719" />
-      <rect x="648" y="298" width="8" height="8" fill="#2b1b11" />
-      <rect x="792" y="298" width="8" height="8" fill="#2b1b11" />
-    </g>
+    ${puzzleShelf(192)}
+    ${puzzleShelf(286)}
 
     <!-- CENTRE: Wooden Desk, Lamp, Monitor, Mug -->
     <g shape-rendering="crispEdges">
