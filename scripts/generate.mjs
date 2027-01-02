@@ -902,7 +902,8 @@ function computeStreaks(days) {
 }
 
 function mapOpenMeteoWeather(weatherCode, isDay) {
-  if (weatherCode === 0) return isDay ? 'clear_day' : 'clear_night';
+  // Open-Meteo code 1 is mainly clear. Keep the lamp off in bright daylight.
+  if (weatherCode === 0 || (weatherCode === 1 && isDay)) return isDay ? 'clear_day' : 'clear_night';
   if (weatherCode === 1 || weatherCode === 2) return isDay ? 'partly_cloudy_day' : 'partly_cloudy_night';
   if (weatherCode === 3) return 'cloudy';
   if (weatherCode === 45 || weatherCode === 48) return 'fog';
@@ -925,14 +926,21 @@ async function fetchWeatherScene() {
     const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
-    const code = json?.current?.weather_code ?? 0;
-    const isDay = (json?.current?.is_day ?? 1) === 1;
+    const code = json?.current?.weather_code;
+    const daylight = json?.current?.is_day;
+    if (!Number.isInteger(code) || ![0, 1].includes(daylight)) throw new Error('Missing weather data');
+    const isDay = daylight === 1;
     const scene = mapOpenMeteoWeather(code, isDay);
     console.log(`[ok] Weather in Kolkata: code=${code}, is_day=${isDay} -> ${scene}`);
     return scene;
   } catch (err) {
-    console.warn(`[warn] Weather fetch failed (${err.message}); falling back to sunny day.`);
-    return 'clear_day';
+    // Approximate daylight in Kolkata only when Open-Meteo is unavailable.
+    const hour = Number(new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23',
+    }).format(new Date()));
+    const scene = hour >= 6 && hour < 18 ? 'clear_day' : 'clear_night';
+    console.warn(`[warn] Weather fetch failed (${err.message}); using ${scene} based on Kolkata time.`);
+    return scene;
   }
 }
 
@@ -2013,6 +2021,32 @@ export function buildScreenPages(data) {
   return pages;
 }
 
+function renderDeskLamp(scene) {
+  const lit = scene !== 'clear_day';
+  return `<g id="pr-desk-lamp" data-state="${lit ? 'on' : 'off'}">
+        ${lit ? `<radialGradient id="pr-lamp-glow">
+          <stop offset="0%" stop-color="#ffe298" stop-opacity="0.36" />
+          <stop offset="45%" stop-color="#ffbc51" stop-opacity="0.15" />
+          <stop offset="100%" stop-color="#ffad39" stop-opacity="0" />
+        </radialGradient>
+        <circle cx="285" cy="218" r="106" fill="url(#pr-lamp-glow)" />
+        <ellipse cx="285" cy="262" rx="42" ry="63" fill="url(#pr-lamp-glow)" opacity="0.6" />
+        <ellipse cx="288" cy="298" rx="44" ry="5" fill="url(#pr-lamp-glow)" />` : ''}
+        <!-- Foot, upright and shade bracket -->
+        <rect x="254" y="290" width="30" height="6" fill="#333e50" />
+        <rect x="258" y="288" width="22" height="4" fill="#637085" />
+        <rect x="264" y="210" width="6" height="78" fill="#485669" />
+        <rect x="268" y="212" width="2" height="76" fill="${lit ? '#c39b62' : '#8290a3'}" />
+        <rect x="264" y="208" width="20" height="6" fill="#637085" />
+        <!-- Stepped shade and lower rim -->
+        <rect x="278" y="202" width="14" height="4" fill="${lit ? '#e5a93b' : '#79634c'}" />
+        <rect x="274" y="206" width="22" height="12" fill="${lit ? '#ffd466' : '#a68b69'}" />
+        <rect x="274" y="206" width="4" height="12" fill="${lit ? '#eeb24c' : '#80694f'}" />
+        <rect x="272" y="216" width="26" height="4" fill="${lit ? '#ffe79b' : '#655344'}" />
+        ${lit ? '<rect x="278" y="220" width="14" height="2" fill="#fff5cc" />' : ''}
+      </g>`;
+}
+
 export function renderPixelRoomSvg(data) {
   const width = 860;
   const height = 480;
@@ -2185,11 +2219,6 @@ export function renderPixelRoomSvg(data) {
       <stop offset="60%" stop-color="#56d364" stop-opacity="0" />
       <stop offset="100%" stop-color="#56d364" stop-opacity="0.12" />
     </radialGradient>
-    <radialGradient id="pr-lamp-glow" cx="272" cy="248" r="145" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ffd466" stop-opacity="0.22" />
-      <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.08" />
-      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
-    </radialGradient>
     <radialGradient id="pr-vignette" cx="50%" cy="48%" r="68%">
       <stop offset="55%" stop-color="#000000" stop-opacity="0" />
       <stop offset="100%" stop-color="#05070b" stop-opacity="0.42" />
@@ -2298,9 +2327,6 @@ export function renderPixelRoomSvg(data) {
       <rect x="792" y="298" width="8" height="8" fill="#2b1b11" />
     </g>
 
-    <!-- CENTRE: Warm Lamp Glow -->
-    <circle cx="272" cy="248" r="145" fill="url(#pr-lamp-glow)" />
-
     <!-- CENTRE: Wooden Desk, Lamp, Monitor, Mug -->
     <g shape-rendering="crispEdges">
       <!-- Desk legs & frame -->
@@ -2313,11 +2339,7 @@ export function renderPixelRoomSvg(data) {
       <rect x="244" y="310" width="364" height="4" fill="#4b3121" />
 
       <!-- Desk Lamp -->
-      <rect x="256" y="290" width="28" height="6" fill="#2b3340" />
-      <rect x="266" y="254" width="6" height="36" fill="#4b5563" />
-      <rect x="266" y="248" width="16" height="6" fill="#4b5563" />
-      <rect x="272" y="238" width="22" height="14" fill="#ffd466" />
-      <rect x="276" y="234" width="14" height="4" fill="#e5a93b" />
+      ${renderDeskLamp(data.weatherScene)}
 
       <!-- Monitor Stand & Bezel -->
       <rect x="386" y="288" width="86" height="8" fill="#2d3646" />
