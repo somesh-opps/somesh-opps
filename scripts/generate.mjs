@@ -2052,119 +2052,129 @@ function renderDeskLamp(scene) {
 function puzzleShelf(y) {
   const upper = y === 192;
   const id = 'pr-rack-' + y;
-  const paint = (name) => `url(#${id}-${name})`;
-  const gradient = (name, light, dark) =>
-    `<linearGradient id="${id}-${name}" x2="25%" y2="100%"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient>`;
-  const defs = [
-    gradient('ivory', '#f6e9cf', '#c9c2ad'),
-    gradient('green', '#51b48e', '#23705e'),
-    gradient('red', '#e46955', '#9c3933'),
-    gradient('blue', '#549ddb', '#2b588a'),
-    gradient('orange', '#ed9751', '#b54f29'),
-    gradient('gold', '#f4d46b', '#cf9235'),
-    `<radialGradient id="${id}-contact"><stop stop-color="#100b0a" stop-opacity=".98"/><stop offset=".54" stop-color="#190f0b" stop-opacity=".77"/><stop offset="1" stop-color="#1c110e" stop-opacity="0"/></radialGradient>`,
-  ].join('');
+  const paint = name => 'url(#' + id + '-' + name + ')';
+  const colors = {
+    snow: ['#fffefa','#d3e1ef'], pearl: ['#f6f9ff','#b6c4dc'],
+    red: ['#ed4b52','#a31c29'], coral: ['#ff656e','#cc233b'],
+    green: ['#54ed99','#0ca460'], jade: ['#1bc071','#047946'],
+    blue: ['#5680ee','#293fb3'], sky: ['#80bbff','#4071d5'],
+    ice: ['#d0f0ff','#7eaff0'], violet: ['#e6acfb','#974dca'],
+    lime: ['#9dec6a','#40ac3c'], orange: ['#ff9953','#d55219'],
+    lemon: ['#e6f89a','#a0c753'], scarlet: ['#fb493f','#a51619'],
+  };
+  const defs = Object.entries(colors).map(([name,[light,dark]]) =>
+    `<linearGradient id="${id}-${name}" x1="12%" y1="0%" x2="68%" y2="100%">
+       <stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/>
+     </linearGradient>`).join('') +
+    `<radialGradient id="${id}-contact"><stop stop-color="#100b0a" stop-opacity=".98"/>
+      <stop offset=".5" stop-color="#190f0b" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#1c110e" stop-opacity="0"/></radialGradient>`;
+  const path = (d, name, attrs='') =>
+    `<path d="${d}" fill="${name ? paint(name) : 'none'}" ${attrs}/>`;
+  const seam = (d, w=1.7) => path(d,null,`stroke="#102033" stroke-width="${w}" opacity=".48"`);
+  const glint = d => path(d,null,'stroke="#ffffff" stroke-width="1.6" opacity=".48"');
+  const place = (name,x,s,art) =>
+    `<g transform="translate(${x} 0)" shape-rendering="geometricPrecision">
+      <title>${name}</title>
+      <ellipse cx="1" cy="3.6" rx="${s*65}" ry="3.45" fill="${paint('contact')}"/>
+      <g transform="translate(0 5.4) scale(${s})" stroke-linejoin="round" stroke-linecap="round">${art}</g>
+    </g>`;
 
-  const path = (d, fill = 'none', extra = '') => `<path d="${d}" fill="${fill}" ${extra}/>`;
-  const place = (name, x, width, art) => `<g transform="translate(${x} 0)" shape-rendering="geometricPrecision">
-    <title>${name}</title>
-    <ellipse cx="2" cy="3.2" rx="${width * .72}" ry="3.5" fill="${paint('contact')}"/>
-    <g stroke="#131a25" stroke-width=".8" stroke-linejoin="round">${art}</g>
-  </g>`;
-
-  // Rounded stickers on dark plastic. Narrow tops keep the perspective close to eye level.
-  function cube(n, size, turn, front, side, top, fisher = false) {
-    const depth = upper ? .17 : .21;
-    const a = Math.cos(turn), b = Math.sin(turn);
-    const edge = 20 / n;
-    function face(matrix, color, kind) {
-      let art = '<rect width="20" height="20" rx=".65" fill="#18202b" stroke-width=".65"/>';
-      if (fisher && kind === 'top') {
-        art += path('M0 0H20V20H0Z', paint(color));
-        art += path('M0 5L15 20M5 0L20 15M0 15L15 0M5 20L20 5');
-      } else {
-        const cols = fisher ? [0, 4.5, 15.5, 20] : Array.from({length:n+1}, (_, i) => i * edge);
-        for (let j=0; j<n; j++) for (let i=0; i<n; i++) {
-          const x = cols[i]+.42, y = j*edge+.42, w = cols[i+1]-cols[i]-.84;
-          art += `<rect x="${x}" y="${y}" width="${w}" height="${edge-.84}" rx=".73" fill="${paint(color)}" stroke="none"/>`;
-          art += path(`M${x+.65} ${y+.38}h${w-1.3}`, 'none', 'stroke="#fff4cf" stroke-width=".36" opacity=".36"');
+  // Face coordinates run from 0 to 60. Local axes follow the photographed edges.
+  function face(c, n, origin, u, v, style='grid') {
+    const matrix = [...u,...v].map(a=>+(a/60).toFixed(5)).concat(origin).join(' ');
+    let art = `<rect width="60" height="60" rx="1.5" fill="${paint(c)}"/>`;
+    if (style==='cuts') {
+      art += seam('M0 15L45 60M15 0L60 45M0 45L45 0M15 60L60 15',2);
+    } else if (style==='frame') {
+      art += path('M0 0H60V60H0ZM0 30L30 0L60 30L30 60ZM11 11H49V49H11Z',
+        null,'stroke="#0f1620" stroke-width="2.7"');
+    } else {
+      const grid = style==='fisher' ? [0,14,46,60] : Array.from({length:n+1},(_,i)=>60*i/n);
+      const pitch = 60/n;
+      for (let i=0;i<n;i++) {
+        for (let j=0;j<n;j++) {
+          const x=grid[i], y=j*pitch, w=grid[i+1]-x;
+          art += `<rect x="${x+.32}" y="${y+.32}" width="${w-.64}" height="${pitch-.64}" rx="2.1"
+            fill="none" stroke="#111c33" stroke-opacity=".33" stroke-width=".85"/>`;
+          art += path(`M${x+2.1} ${y+1.1}h${w-4.2}`,null,
+            'stroke="#ffffff" opacity=".38" stroke-width=".82"');
         }
       }
-      if (kind === 'side') art += '<rect width="20" height="20" stroke="none" fill="#09152b" opacity=".29"/>';
-      return `<g transform="matrix(${matrix.map(v=>v.toFixed(4)).join(' ')})">${art}</g>`;
     }
-    const x = -10*(a+b), z = depth*(a+b)*10;
-    return `<g transform="translate(0 3) scale(${size/20})">`+
-      face([a,depth*b,-b,depth*a,x+20*b,-20-z],top,'top')+
-      face([a,depth*b,0,1,x,-20+z-20*depth*b],front,'front')+
-      face([b,-depth*a,0,1,x+20*a,-20+z],side,'side')+'</g>';
+    return `<g transform="matrix(${matrix})">${art}</g>`;
   }
 
-  function pyraminx() {
-    return path('M-16 3L-1 -24L7 5Z',paint('gold'))+
-      path('M-1 -24L16 1L7 5Z',paint('orange'))+
-      path('M-6 -15L1.67 -14.33L4.67 -15.67M-11 -6L4.33 -4.67L10.33 -7.33M-6 -15L-.67 4.33M1.67 -14.33L-8.33 3.67M-11 -6L-8.33 3.67M4.33 -4.67L-.67 4.33M1.67 -14.33L13 2.33M4.67 -15.67L10 3.67M10.33 -7.33L13 2.33M4.33 -4.67L10 3.67')+
-      path('M-1 -23L7 5L16 1Z','#101c31','opacity=".26" stroke="none"');
+  function cube(n, turn, top, left, right, style='grid') {
+    const a=Math.round(68*Math.cos(turn)), b=Math.round(68*Math.sin(turn));
+    const h=68, d=Math.round(b*.24), e=Math.round(a*.24), x=(a-b)/2;
+    const corner=[x,-h], l=[-a,-d], r=[b,-e];
+    return face(top,n,corner,l,r,style==='fisher'?'cuts':style)
+      + face(left,n,corner,l,[0,h],style)
+      + face(right,n,corner,r,[0,h],style);
+  }
+
+  function pyramid() {
+    return path('M1 -101L-52 -23L-10 0Z','sky')+
+      path('M1 -101L-10 0L52 -22Z','lime')+
+      seam('M-16.67 -75L-2.67 -67.33L18 -74.67M-34.33 -49L-6.33 -33.67L35 -48.33'+
+        'M-16.67 -75L-24 -7.67M-2.67 -67.33L-38 -15.33M-34.33 -49L-38 -15.33M-6.33 -33.67L-24 -7.67'+
+        'M-2.67 -67.33L31.33 -14.67M18 -74.67L10.67 -7.33M35 -48.33L31.33 -14.67M-6.33 -33.67L10.67 -7.33')+
+      glint('M1 -98L-10 -2M-50 -23L-10 -1L50 -22');
   }
 
   function penrose() {
-    return path('M-12 -17L-6 -20L12 -18L7 -14Z','#df685b')+
-      path('M-12 -17L4 -16Q7 -16 9 -17L12 -18V.3Q12 2 9 3L6 4Q5 5 2 5L-12 3Z',paint('blue'))+
-      path('M5 -16L12 -18V.3Q12 2 9 3L5 5Z','#102443','opacity=".33" stroke="none"')+
-      path('M0 -16Q7 -18 7 -12V4L4 5V-12Q4 -15 0 -16Z',paint('red'))+
-      path('M-12 -10L3 -9Q5 -8.7 7 -9.6L12 -11M-12 -3.5L3 -2Q5 -1.7 7 -2.6L12 -4M-6.6 3.7V-16.6M-1.3 4.4V-16.3M9.6 2.8V-17.3')+
-      path('M-6.6 -16.6L0 -19.4M-1.3 -16.3L5.6 -18.7M9.6 -17.3L-8 -18.9M6 -16.5L-10 -17.8','none','stroke-width=".35"');
+    return path('M-46 -71L-7 -80Q44 -85 45 -55L46 -11L-4 0Q-15 1 -16 -12L-20 -52Q-21 -64 -46 -71Z','sky')+
+      path('M-46 -71L-23 -64Q-12 -60 -12 -47V-14Q-12 -3 -4 0Q-17 0 -44 -18Z','red')+
+      seam('M-45 -48L-20 -37Q-12 -34 -12 -29M-44 -30L-19 -20Q-13 -17 -11 -12'+
+        'M-35 -67L-33 -12M-24 -64L-22 -6M-12 -42Q-10 -35 -3 -36L45 -43M-12 -22Q-10 -16 -3 -17L45 -25'+
+        'M7 -2L6 -45Q5 -64 -32 -74M27 -7L26 -50Q23 -72 -16 -78M-23 -64L37 -73M-13 -52L44 -61')+
+      glint('M-44 -70L-24 -64Q-13 -61 -12 -47M-9 -40L3 -41M9 -42L23 -44M29 -45L42 -47');
   }
 
   function twist() {
-    return path('M-13 -17L-6 -21L13 -19L6 -15Z',paint('gold'))+
-      path('M-13 -17L6 -15L13 -19Q5 -7 13 3L-6 5L-13 1Q-5 -7 -13 -17Z',paint('blue'))+
-      path('M-13 -17L6 -15L13 -19Q5 -7 13 3Z',paint('red'))+
-      path('M-13 -17Q-5 -7 -13 1L-6 5Z',paint('orange'))+
-      path('M-7 -16.4L0 -20.4M0 -15.6L7 -19.6M-11 -18.3L8 -16.3M-8 -19.7L11 -17.7','none','stroke-width=".4"')+
-      path('M-9.5 -10L-4 -10L9.5 -12M-9.5 -4L4 -4L9.5 -3M-7 -16L.5 -11L7 -2M0 -15.5L6 -11.5L9.5 -4M-10 -11L-3 -4L1 4M-7 -11L1 -4L7 3.7');
+    return path('M-47 -82L-4 -87L46 -75L-18 -68Z','snow')+
+      path('M-47 -82L-18 -68L39 -6L-30 0Q-25 -46 -47 -82Z','green')+
+      path('M-18 -68L46 -75Q12 -42 39 -6Z','scarlet')+
+      path('M-31 -34L-30 0L-49 -17Z','orange')+
+      seam('M-37 -77L14 -83M-28 -72L30 -79M-33 -84L4 -70M-18 -86L25 -73'+
+        'M-36 -56L1 -47L32 -55M-30 -31L20 -27L28 -33M-37 -77L-18 -53L-14 -30L-6 -2'+
+        'M-28 -72L-7 -50L3 -28L17 -4M4 -70L14 -50L25 -21M25 -73L25 -53L30 -25')+
+      glint('M-45 -81L-18 -68L44 -75M-28 -31L5 -28M-18 -67L37 -8');
   }
 
-  // A dodecahedron resting on a pentagonal base, viewed slightly from above.
   function megaminx() {
-    const ring = (h, radius, offset) => Array.from({length:5}, (_, i) => {
-      const angle = (i+offset)*Math.PI*2/5;
-      return [radius*Math.sin(angle), h, radius*Math.cos(angle)];
-    });
-    const a=ring(.795,.607,.14), b=ring(.188,.982,.14);
-    const c=ring(-.188,.982,.64), d=ring(-.795,.607,.64);
-    const faces = [[a,'#e9c460']];
-    for (let i=0; i<5; i++) {
-      const j=(i+1)%5;
-      faces.push([[a[i],a[j],b[j],c[i],b[i]],['#5b93be','#62728c','#58777f','#a36499','#dcd8bd'][i]]);
-      faces.push([[c[i],b[j],c[j],d[j],d[i]],['#c66641','#537889','#8e828d','#559879','#c24e4c'][i]]);
+    // Pentagons share their outer corners. The cuts meet around a smaller center.
+    function facet(name,points) {
+      const mid=points.reduce(([x,y],[u,v])=>[x+u/5,y+v/5],[0,0]);
+      const mix=(a,b,t)=>a.map((v,i)=>+(v+t*(b[i]-v)).toFixed(2));
+      const inner=points.map(v=>mix(mid,v,.427));
+      const polygon=pts=>'M'+pts.join('L')+'Z';
+      let cuts=polygon(inner);
+      points.forEach((v,i)=>{
+        const j=(i+1)%5, w=points[j];
+        cuts+='M'+mix(v,w,.31)+'L'+inner[i]+'M'+mix(v,w,.69)+'L'+inner[j];
+      });
+      return path(polygon(points),name)+seam(cuts,1.25)+seam(polygon(points),1.8);
     }
-    const project = ([x,h,z]) => [x*15, -8.5-h*14.7+z*3];
-    const point = v => project(v).map(t=>t.toFixed(2)).join(' ');
-    const mix = (a,b,t) => a.map((x,i)=>x+(b[i]-x)*t);
-    return faces.map(([face, color])=>{
-      const center = face.reduce((sum,v)=>sum.map((x,i)=>x+v[i]/5),[0,0,0]);
-      if (center[2]+center[1]*.2<=0) return '';
-      const inner = face.map(v=>mix(center,v,.42));
-      let lines = 'M'+inner.map(point).join('L')+'Z';
-      for (let i=0;i<5;i++) {
-        const j=(i+1)%5;
-        lines += 'M'+point(mix(face[i],face[j],.31))+'L'+point(inner[i])+
-                 'M'+point(mix(face[i],face[j],.69))+'L'+point(inner[j]);
-      }
-      return path('M'+face.map(point).join('L')+'Z',color)+path(lines,'none','stroke-width=".6"');
-    }).join('');
+    return facet('snow',[[-37,-85],[-20,-93],[13,-97],[35,-89],[6,-82]])+
+      facet('pearl',[[-54,-46],[-30,-26],[-9,0],[-38,-11],[-50,-28]])+
+      facet('jade',[[-37,-85],[6,-82],[8,-46],[-30,-26],[-54,-46]])+
+      facet('ice',[[6,-82],[35,-89],[55,-60],[40,-32],[8,-46]])+
+      facet('violet',[[-30,-26],[8,-46],[40,-32],[29,-5],[-9,0]])+
+      glint('M-36 -84L6 -81L34 -88M-29 -25L8 -45L39 -31');
   }
 
   const puzzles = upper ? [
-    place('3×3',665,25,cube(3,20,.36,'green','red','ivory')),
-    place('Pyraminx',705,32,pyraminx()),
-    place('Penrose',746,24,penrose()),
-    place('Fisher Cube',782,26,cube(3,20,.45,'orange','blue','gold',true)),
+    place('4×4',659,.32,cube(4,1.15,'snow','red','blue')),
+    place('Fisher Cube',702,.284,cube(3,.81,'pearl','green','coral','fisher')),
+    place('Pyraminx',746,.302,pyramid()),
+    place('3×3',789,.29,cube(3,.55,'jade','snow','orange')),
   ] : [
-    place('Twisted cube',680,26,twist()),
-    place('Megaminx',724,30,megaminx()),
-    place('4×4',768,28,cube(4,22,.32,'red','blue','gold')),
+    place('Megaminx',659,.298,megaminx()),
+    place('Penrose',702,.285,penrose()),
+    place('Twisted cube',746,.29,twist()),
+    place('Black-framed puzzle',789,.295,cube(3,.73,'lemon','scarlet','jade','frame')),
   ];
   return `<g transform="translate(0 ${y-3})" shape-rendering="crispEdges">
       <defs>${defs}</defs>
