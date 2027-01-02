@@ -33,6 +33,7 @@ for (const [name,board] of [
     assert.equal(stats.activeDays,counts.filter(Boolean).length);
     assert.equal(stats.score,counts.reduce((a,b)=>a+b,0));
     assert.equal(stats.uneaten,0);
+    assert.equal(stats.finalLength,3+stats.activeDays);
     assert.equal(stats.stepMs,90);
     assert.ok(stats.byteSize<1024*1024);
   });
@@ -53,4 +54,23 @@ test('reject corrupted target, score, body and clock',()=>{
     assert.equal(check(broken).ok,false,id);
   }
   assert.equal(check(svg.replace(/dur="\d+ms"/,'dur="10ms"')).ok,false);
+});
+
+test('a meal keeps the tail still and adds exactly one segment even after 13',()=>{
+  const cells=Array.from({length:40},(_,col)=>({col,row:3,count:1+col,date:String(col)}));
+  const frames=planSnake(cells);
+  assert.equal(frames[0].body.length,3);
+  for (let i=1;i<frames.length;i++) {
+    const {body,food,eaten}=frames[i];
+    assert.equal(body.length,3+eaten);
+    assert.equal(body.length-frames[i-1].body.length,food?1:0);
+    if (food) assert.deepEqual(body.slice(1),frames[i-1].body);
+  }
+  assert.equal(frames.at(-1).body.length,43);
+});
+
+test('reject missing tail animation',()=>{
+  const {svg}=renderActivitySvg(SAMPLE_DATA);
+  const broken=svg.replace(/<rect id="tail-.*?<\/rect>/,'');
+  assert.equal(check(broken).ok,false);
 });

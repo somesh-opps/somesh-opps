@@ -2718,9 +2718,28 @@ export function renderActivitySvg(data) {
     return !count ? rect+'/>' : rect+`><animate attributeName="fill" ${common} values="${color(count)};${palette[0]}" keyTimes="0;${time(hits.get(cell))}"/></rect>`;
   }).join('\n');
   const translate = pos => pos ? `${12*pos[0]} ${12*pos[1]}` : '-360 0';
-  const body = Array.from({length:frames.at(-1).body.length},(_,i)=>{
-    const pad = i===0 ? .25 : i<6 ? 1 : 1.5;
-    const fill = ['#dcff77','#98ff71','#67f891','#48eca0','#32d99b','#27c392','#25af88','#269882','#278178','#236f69','#215f5d','#205955','#1f514c'][i];
+  // Move the head and neck individually. Store the rest by cell, recording
+  // only arrival/departure times so a full calendar stays under 1 MiB.
+  const shades = ['#dcff77','#98ff71','#67f891','#48eca0','#32d99b','#27c392'];
+  const switches = new Map();
+  function toggle([x,y], step) {
+    if (x<0 || x>=COLS) return;
+    const key = x*ROWS+y;
+    if (!switches.has(key)) switches.set(key, {x,y,times:[0]});
+    switches.get(key).times.push(step);
+  }
+  for (let step=1; step<frames.length; step++) {
+    const now = frames[step], prev = frames[step-1];
+    // On a meal the tail stays in place, increasing the length by one.
+    if (!now.food && prev.body.length>shades.length) toggle(prev.body.at(-1),step);
+    if (now.body.length>shades.length) toggle(now.body[shades.length],step);
+  }
+  const tail = Array.from(switches.values(),({x,y,times})=>{
+    const values = times.map((_,i)=>i%2).join(';');
+    return `<rect id="tail-${x}-${y}" x="${12*x+1}" y="${12*y+1}" width="10" height="10" rx="2" fill="#23b69f" opacity="0"><animate attributeName="opacity" ${common} values="${values}" keyTimes="${times.map(time).join(';')}"/></rect>`;
+  }).join('\n');
+  const body = shades.slice(0,frames.at(-1).body.length).map((fill,i)=>{
+    const pad = i===0 ? .25 : 1;
     return `<g id="segment-${i}" transform="translate(-360 0)">
       ${motion(frames.map(f=>translate(f.body[i])))}
       <rect x="${pad}" y="${pad}" width="${12-2*pad}" height="${12-2*pad}" rx="2" fill="${fill}"/>
@@ -2791,6 +2810,7 @@ export function renderActivitySvg(data) {
   <g transform="translate(28 69)"><g clip-path="url(#field)">
     ${grid}
     ${target}
+    ${tail}
     ${body}
     ${eyes}
     ${banner}

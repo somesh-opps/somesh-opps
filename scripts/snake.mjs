@@ -1,7 +1,7 @@
 // The game runs at generation time. GitHub displays only the self-contained SVG.
 export const COLS = 52, ROWS = 7;
 export const STEP_MS = 90;
-export const lengthAt = eaten => Math.min(13, 3 + Math.ceil(eaten / 3));
+export const lengthAt = eaten => 3 + eaten;
 export const priority = (a,b) => a.count - b.count || a.date.localeCompare(b.date) || a.col - b.col || a.row - b.row;
 
 const key = ([x,y]) => x * ROWS + y;
@@ -77,6 +77,11 @@ function attempt(foods, start, mode) {
 // If every short route gets trapped, preserve the target order with a cycle.
 // Jump forward only when we cannot overshoot the goal or catch the tail.
 function cycleRoute(foods, start) {
+  // When the body can fill the entire board, returning to the starting
+  // column would cross our own tail. Use an open path ending at the exit.
+  if (lengthAt(foods.length) >= board.length) {
+    return board.map(([x,y]) => [x, x%2 ? ROWS-1-y : y]);
+  }
   const cycle = [];
   for (let r=0; r<ROWS; r++) cycle.push([0,r]);
   for (let c=1; c<COLS; c++) {
@@ -92,11 +97,24 @@ function cycleRoute(foods, start) {
   const history = [0];
   while (true) {
     remaining.delete(at);
-    if (!remaining.size && cycle[at][0]===COLS-1) return path;
+    if (!remaining.size) {
+      if (cycle[at][0]===COLS-1) return path;
+      // Once the last meal is gone, take a clear exit instead of another lap.
+      if (path.length>1) {
+        const body = path.slice(-maxLength).reverse();
+        const exit = shortest(body, i=>board[i][0]===COLS-1, 0);
+        if (exit) return path.concat(exit);
+      }
+    }
     while (cursor<foods.length && !remaining.has(index.get(key([foods[cursor].col,foods[cursor].row])))) cursor++;
     const target = foods[cursor];
     const goal = target ? index.get(key([target.col,target.row])) : index.get(key([COLS-1,ROWS-1]));
-    const distance = (goal-at+n)%n;
+    let distance = (goal-at+n)%n;
+    // After two laps, avoid repeatedly bypassing food on shortcuts.
+    // Keep targeting the lowest count and collect any cells on the way.
+    if (history.at(-1)>=2*n) {
+      for (const cell of remaining) distance = Math.min(distance,(cell-at+n)%n);
+    }
     const occupied = history.at(-1) - history[0];
     let delta = 1;
     for (const next of neighbors[key(cycle[at])]) {

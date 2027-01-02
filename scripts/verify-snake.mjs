@@ -137,11 +137,32 @@ function verifyArcade(svg, quiet, failures, byteSize) {
     const active = [...cells.values()].filter(c=>c.count).sort(compareTargetPriority);
     const pending = new Set(active);
     const total = active.reduce((n,c)=>n+c.count,0);
-    const length = n=>Math.min(13,3+Math.ceil(n/3));
-    const parts = Array.from({length:length(active.length)},(_,i)=>tracks.get('segment-'+i));
+    const length = n=>3+n;
+    const parts = Array.from({length:Math.min(6,length(active.length))},(_,i)=>tracks.get('segment-'+i));
     const eyes = [tracks.get('eye-0'),tracks.get('eye-1')];
     ensure([...parts,...eyes].every(t=>t && !t.times && t.values.length===N),'Segment or eye timing mismatch');
     ensure([...tracks.keys()].filter(k=>k.startsWith('segment-')).length===parts.length,'Unexpected segments');
+    const tailEvents = new Map();
+    const tracked = new Set();
+    for (const m of svg.matchAll(/<rect id="tail-(\d+)-(\d+)"([^>]*)><animate ([^>]*)\/><\/rect>/g)) {
+      const x=+m[1], y=+m[2], id=x+','+y;
+      const rect=parseAttrs(m[3]), anim=parseAttrs(m[4]);
+      ensure(cells.has(id) && !tracked.has(id) && +rect.x===12*x+1 && +rect.y===12*y+1 &&
+        rect.opacity==='0' && anim.attributeName==='opacity','Bad tail cell '+id);
+      tracked.add(id);
+      const times=anim.keyTimes.split(';'), values=anim.values.split(';');
+      ensure(times[0]==='0.000000' && times.length===values.length && times.length%2===1,
+        'Incomplete tail track '+id);
+      let last=-1;
+      for (let i=0;i<times.length;i++) {
+        const at=Math.round(+times[i]*N);
+        ensure(at>last && at<N && times[i]===time(at) && values[i]===String(i%2),'Invalid tail change '+id);
+        last=at;
+        if (!tailEvents.has(at)) tailEvents.set(at,[]);
+        tailEvents.get(at).push([id,i%2]);
+      }
+    }
+    const visible = new Set();
     const changes=[], scores=[], eaten=[], targets=[], progress=[];
     let body, score=0, done=false, milestones=0;
     for (step=0;step<N;step++) {
@@ -180,6 +201,13 @@ function verifyArcade(svg, quiet, failures, byteSize) {
         const expected=body[i] ? body[i].map(c=>12*c).join(' ') : '-360 0';
         ensure(track.values[step]===expected, 'Wrong body position for segment '+i);
       });
+      for (const [id,on] of tailEvents.get(step) || []) {
+        if (on) visible.add(id);
+        else visible.delete(id);
+      }
+      const expectedTail=body.slice(parts.length).filter(([a])=>a>=0 && a<COLS);
+      ensure(visible.size===expectedTail.length && expectedTail.every(([a,b])=>visible.has(a+','+b)),
+        'Tail does not match 3 + days eaten');
       const dx=x-body[1][0], dy=y-body[1][1];
       eyes.forEach((track,i)=>{
         const off=i?2.5:-2.5;
@@ -200,7 +228,7 @@ function verifyArcade(svg, quiet, failures, byteSize) {
     }
     const bar=parseAttrs(svg.match(/<rect id="progress"[^>]*><animate ([^>]*)\/>/)?.[1]||'');
     check({times:bar.keyTimes,values:(bar.values||'').split(';')},progress,'Progress bar');
-    Object.assign(stats,{activeDays:active.length,N,stepMs:durMs/N,durMs,uneaten:pending.size,score,targetMilestones:milestones});
+    Object.assign(stats,{activeDays:active.length,N,stepMs:durMs/N,durMs,uneaten:pending.size,score,finalLength:body.length,targetMilestones:milestones});
   } catch (error) {
     failures.push({step,cell:'arcade',msg:error.message});
   }
