@@ -98,6 +98,120 @@ function compareTargetPriority(a, b) {
   return a.col - b.col || a.row - b.row;
 }
 
+// Independently replay the encoded positions. This checks the actual SMIL
+// output, including target changes, score digits and first-contact timing.
+function verifyArcade(svg, quiet, failures, byteSize) {
+  const ensure = (ok, msg) => { if (!ok) throw Error(msg); };
+  let step = -1;
+  const stats = {byteSize};
+  try {
+    const animations = [...svg.matchAll(/<animate(?:Transform)?\b([^>]*)\/>/g)].map(m=>parseAttrs(m[1]));
+    const durMs = parseInt(animations[0]?.dur,10);
+    const tracks = new Map();
+    for (const m of svg.matchAll(/<g id="([^"]+)"[^>]*>\s*<animateTransform ([^>]*)\/>/g)) {
+      ensure(!tracks.has(m[1]), 'Duplicate track '+m[1]);
+      const attrs = parseAttrs(m[2]);
+      ensure(attrs.type==='translate' && attrs.attributeName==='transform', 'Invalid motion '+m[1]);
+      tracks.set(m[1],{values:attrs.values.split(';'), times:attrs.keyTimes});
+    }
+    const N = tracks.get('segment-0')?.values.length;
+    ensure(Number.isInteger(N) && N>COLS && durMs>0 && durMs%N===0, 'Invalid clock');
+    const time = s => (s/N).toFixed(6);
+    ensure(animations.every(a=>a.dur===durMs+'ms' && a.begin==='0ms' &&
+      a.repeatCount==='indefinite' && a.calcMode==='discrete'), 'Unsynchronized SMIL clock');
+    const cells = new Map();
+    for (const m of svg.matchAll(/<rect (data-col="[^>]*?)(?:\/>|>([\s\S]*?)<\/rect>)/g)) {
+      const a = parseAttrs(m[1]);
+      const col=+a['data-col'], row=+a['data-row'], count=+a['data-count'];
+      const key = col+','+row;
+      ensure(Number.isInteger(col) && col>=0 && col<COLS && Number.isInteger(row) && row>=0 &&
+        row<ROWS && Number.isInteger(count) && count>=0 && !cells.has(key), 'Bad grid cell '+key);
+      ensure(+a.x===col*12+1 && +a.y===row*12+1, 'Misaligned cell '+key);
+      if (!count) ensure(!m[2] && a.fill==='#233044', 'Invalid empty cell '+key);
+      const change = parseAttrs(m[2]||'');
+      if (count) ensure(change.attributeName==='fill' && change.values===a.fill+';#233044' &&
+        a.fill!=='#233044', 'Bad cell animation '+key);
+      cells.set(key, {col,row,count,date:a['data-date'],at:change.keyTimes});
+    }
+    ensure(cells.size===COLS*ROWS,'Incomplete grid');
+    const active = [...cells.values()].filter(c=>c.count).sort(compareTargetPriority);
+    const pending = new Set(active);
+    const total = active.reduce((n,c)=>n+c.count,0);
+    const length = n=>Math.min(13,3+Math.ceil(n/3));
+    const parts = Array.from({length:length(active.length)},(_,i)=>tracks.get('segment-'+i));
+    const eyes = [tracks.get('eye-0'),tracks.get('eye-1')];
+    ensure([...parts,...eyes].every(t=>t && !t.times && t.values.length===N),'Segment or eye timing mismatch');
+    ensure([...tracks.keys()].filter(k=>k.startsWith('segment-')).length===parts.length,'Unexpected segments');
+    const changes=[], scores=[], eaten=[], targets=[], progress=[];
+    let body, score=0, done=false, milestones=0;
+    for (step=0;step<N;step++) {
+      const [px,py] = parts[0].values[step].split(' ').map(Number);
+      const x=px/12, y=py/12;
+      ensure(Number.isInteger(x) && Number.isInteger(y) && y>=0 && y<ROWS,'Off-grid head');
+      if (step===0) {
+        ensure(x===-1, 'Invalid entry');
+        body=[[-2,y],[-3,y]];
+      } else {
+        const [u,v] = body[0];
+        const dist=Math.abs(x-u)+Math.abs(y-v);
+        ensure(done ? dist===0 : dist===1,'Jump or pause on the board');
+        if (x>=COLS || u>=COLS) ensure(!pending.size && (done || x===u+1),'Premature or broken exit');
+        ensure(x>=0 && (done || !body.some(([a,b])=>a===x && b===y)), 'Collision or left exit');
+      }
+      const cell=cells.get(x+','+y);
+      const hit=pending.has(cell);
+      if (hit) {
+        ensure(cell.at==='0;'+time(step), 'Cell did not disappear at first contact');
+        if (cell===pending.values().next().value) milestones++;
+        pending.delete(cell);
+        score+=cell.count;
+      }
+      const count=active.length-pending.size;
+      if (!step || hit) {
+        const next=pending.values().next().value;
+        changes.push(time(step));
+        targets.push(next ? next.col*12+' '+next.row*12 : '-360 0');
+        scores.push(score);
+        eaten.push(count);
+        progress.push(active.length ? (count*624/active.length).toFixed(2) : '0');
+      }
+      if (!done) body=[[x,y],...body].slice(0,length(count));
+      parts.forEach((track,i)=>{
+        const expected=body[i] ? body[i].map(c=>12*c).join(' ') : '-360 0';
+        ensure(track.values[step]===expected, 'Wrong body position for segment '+i);
+      });
+      const dx=x-body[1][0], dy=y-body[1][1];
+      eyes.forEach((track,i)=>{
+        const off=i?2.5:-2.5;
+        ensure(track.values[step]===[px+6+2*dx+off*dy,py+6+2*dy+off*dx].join(' '),'Eye detached');
+      });
+      done=body.every(([a])=>a>=COLS);
+    }
+    ensure(done && !pending.size && score===total,'Incomplete board or exit');
+    const check=(track,values,name)=>{
+      ensure(track?.times===changes.join(';') && track.values.join(';')===values.join(';'),name+' differs from replay');
+    };
+    check(tracks.get('target'),targets,'Lowest-count target');
+    for (const [name,values,min] of [['score',scores,6],['eaten',eaten,3]]) {
+      const width=Math.max(min,String(values.at(-1)).length);
+      for(let i=0;i<width;i++) {
+        check(tracks.get(name+'-'+i),values.map(v=>i*6+' '+(-8*String(v).padStart(width,'0')[i])),name);
+      }
+    }
+    const bar=parseAttrs(svg.match(/<rect id="progress"[^>]*><animate ([^>]*)\/>/)?.[1]||'');
+    check({times:bar.keyTimes,values:(bar.values||'').split(';')},progress,'Progress bar');
+    Object.assign(stats,{activeDays:active.length,N,stepMs:durMs/N,durMs,uneaten:pending.size,score,targetMilestones:milestones});
+  } catch (error) {
+    failures.push({step,cell:'arcade',msg:error.message});
+  }
+  const ok=!failures.length;
+  if (!quiet) {
+    if (ok) console.log('SNAKE VERIFIED FROM SVG: PASSED',stats);
+    else console.error('SNAKE VERIFICATION FAILED',failures.slice(0,10));
+  }
+  return {ok,failures,stats};
+}
+
 export function verifySnakeSvg(svg, { quiet = false } = {}) {
   const failures = [];
   const fail = (step, cell, msg) => {
@@ -133,6 +247,9 @@ export function verifySnakeSvg(svg, { quiet = false } = {}) {
     }
   }
 
+  if (svg.includes('id="segment-0"')) return verifyArcade(svg,quiet,failures,byteSize);
+
+  // Older checked-in SVGs may still use a single animated path.
   // Locate grid/snake coordinate group
   const groupMatch = svg.match(
     /<g\b[^>]*transform="translate\([^"]+\)\s+scale\([^"]+\)"[^>]*>([\s\S]*?)<\/g>/

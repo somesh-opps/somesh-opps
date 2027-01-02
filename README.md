@@ -25,5 +25,5 @@
 <!-- TECHSTACK:END -->
 
 <p align="center">
-  <img src="./assets/activity.svg" width="100%" alt="26-Week GitHub Activity" />
+  <img src="./assets/activity.svg" width="100%" alt="52-week GitHub contribution snake" />
 </p>

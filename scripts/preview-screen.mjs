@@ -49,7 +49,7 @@ async function loadActivityFromAsset() {
     };
     const current = labelValue('CURRENT STREAK');
     const best = labelValue('BEST STREAK');
-    const year = labelValue('THIS YEAR');
+    const year = labelValue('PAST YEAR') || labelValue('THIS YEAR');
     if (!current || !best || !year) return null;
     return {
       currentStreak: parseInt(current, 10),
